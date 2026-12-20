@@ -1,71 +1,98 @@
 /**
- * Google Gemini AI Service (FREE Alternative to AWS Nova)
- * Handles risk scoring and dispute analysis using Gemini Flash
+ * Multi-Provider FREE AI Service
+ * Risk scoring & dispute analysis with automatic provider fallback:
  *
- * Free tier: 15 requests/min, 1,500 requests/day
- * Get API key: https://aistudio.google.com/apikey
+ *   1. Google Gemini  (if GEMINI_API_KEY set)   - blocked on some networks
+ *   2. Groq Llama 3.3 (if GROQ_API_KEY set)     - free, fast, wide availability
+ *   3. Local rules    (always)                  - zero config, works offline
  *
- * Fallback chain:
- *   1. Gemini API (if GEMINI_API_KEY is set and request succeeds)
- *   2. Local rule-based scoring (always works, no internet needed)
+ * Get free keys:
+ *   Gemini: https://aistudio.google.com/apikey        (1,500 req/day)
+ *   Groq:   https://console.groq.com/keys             (14,400 req/day)
  */
 
 const axios = require('axios');
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
-const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const TIMEOUT = 30000; // 30 seconds
 
-/**
- * Internal: Call Gemini API with a prompt
- */
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+
+const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+
+/* ============================================================
+ * Provider adapters - each returns parsed JSON or throws
+ * ============================================================ */
+
+function extractJson(text) {
+  const match = String(text).match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('No JSON found in AI response');
+  return JSON.parse(match[0]);
+}
+
 async function invokeGemini(prompt) {
-  const response = await axios.post(
-    `${GEMINI_BASE_URL}/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
+  const res = await axios.post(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
     {
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 500,
-      },
+      generationConfig: { temperature: 0.7, maxOutputTokens: 500 },
     },
-    {
-      timeout: TIMEOUT,
-      headers: { 'Content-Type': 'application/json' },
-    }
+    { timeout: TIMEOUT, headers: { 'Content-Type': 'application/json' } }
   );
+  const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  return extractJson(text);
+}
 
-  const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-
-  // Extract JSON from response (handles markdown code blocks)
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error('No JSON found in Gemini response');
-  }
-
-  return JSON.parse(jsonMatch[0]);
+async function invokeGroq(prompt) {
+  const res = await axios.post(
+    'https://api.groq.com/openai/v1/chat/completions',
+    {
+      model: GROQ_MODEL,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.7,
+      max_tokens: 500,
+    },
+    { timeout: TIMEOUT, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_API_KEY}` } }
+  );
+  const text = res.data?.choices?.[0]?.message?.content || '';
+  return extractJson(text);
 }
 
 /**
- * Check if Gemini is configured
+ * Run prompt through the provider chain until one succeeds.
+ * Returns { data, provider }
  */
+async function invokeAI(prompt) {
+  const providers = [];
+  if (GEMINI_API_KEY && GEMINI_API_KEY.length > 10) providers.push({ name: 'gemini', fn: invokeGemini });
+  if (GROQ_API_KEY && GROQ_API_KEY.length > 10) providers.push({ name: 'groq', fn: invokeGroq });
+
+  let lastErr = null;
+  for (const p of providers) {
+    try {
+      const data = await p.fn(prompt);
+      return { data, provider: p.name };
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[AI] Provider "${p.name}" failed: ${err.message} - trying next...`);
+    }
+  }
+  if (lastErr) throw lastErr;
+  throw new Error('No AI provider configured (set GEMINI_API_KEY or GROQ_API_KEY)');
+}
+
 function isConfigured() {
-  return GEMINI_API_KEY && GEMINI_API_KEY.length > 10;
+  return (GEMINI_API_KEY && GEMINI_API_KEY.length > 10) || (GROQ_API_KEY && GROQ_API_KEY.length > 10);
 }
 
 /* ============================================================
  * RISK SCORING
  * ============================================================ */
 
-/**
- * Get borrower risk score using Gemini (free)
- * Falls back to local rule-based scoring on any failure
- */
 async function getRiskScore(borrowerId, borrowerMetrics) {
   const { totalLoans = 0, defaultRate = 0, avgRepaymentDays = 30, loanFrequency = 0, disputeCount = 0 } = borrowerMetrics;
 
-  // Try Gemini first
   if (isConfigured()) {
     try {
       const prompt = `You are a peer-to-peer lending risk assessment expert. Evaluate the following borrower for creditworthiness:
@@ -88,9 +115,9 @@ Based on these metrics, provide a risk assessment in the following JSON format:
 
 Respond ONLY with the JSON object, no additional text.`;
 
-      console.log(`[Gemini] Requesting risk score for borrower ${borrowerId}...`);
-      const result = await invokeGemini(prompt);
-      console.log(`[Gemini] Risk score computed: ${result.riskScore} (${result.riskBand})`);
+      console.log(`[AI] Requesting risk score for borrower ${borrowerId}...`);
+      const { data: result, provider } = await invokeAI(prompt);
+      console.log(`[AI] Risk score via ${provider}: ${result.riskScore} (${result.riskBand})`);
 
       return {
         success: true,
@@ -99,21 +126,19 @@ Respond ONLY with the JSON object, no additional text.`;
         keyFactors: result.keyFactors || [],
         recommendation: result.recommendation,
         reasoning: result.reasoning,
-        source: 'gemini',
+        source: provider,
       };
     } catch (err) {
-      console.error('[Gemini] Risk score error:', err.message);
-      console.log('[Gemini] Falling back to local rule-based scoring...');
+      console.error('[AI] All providers failed:', err.message);
+      console.log('[AI] Falling back to local rule-based scoring...');
     }
   }
 
-  // FALLBACK: Local rule-based scoring (no internet / no API key needed)
   return localRiskScore(borrowerMetrics);
 }
 
 /**
  * Local rule-based risk scoring (deterministic, always works)
- * Mirrors the algorithm in src/routes/risk.js
  */
 function localRiskScore(borrowerMetrics) {
   const { totalLoans = 0, defaultRate = 0, avgRepaymentDays = 30, loanFrequency = 0, disputeCount = 0 } = borrowerMetrics;
@@ -121,7 +146,6 @@ function localRiskScore(borrowerMetrics) {
   let riskScore = 50;
   const factors = [];
 
-  // Default rate impact
   if (defaultRate > 30) {
     riskScore += 30;
     factors.push('High default rate on previous loans');
@@ -133,7 +157,6 @@ function localRiskScore(borrowerMetrics) {
     factors.push('Perfect repayment history');
   }
 
-  // Loan frequency impact
   if (loanFrequency >= 4) {
     riskScore -= 10;
     factors.push('Consistent loan activity');
@@ -142,7 +165,6 @@ function localRiskScore(borrowerMetrics) {
     factors.push('New borrower - no loan history');
   }
 
-  // Repayment speed impact
   if (avgRepaymentDays > 60) {
     riskScore += 10;
     factors.push('Long repayment periods');
@@ -151,7 +173,6 @@ function localRiskScore(borrowerMetrics) {
     factors.push('Quick repayment periods');
   }
 
-  // Dispute impact
   if (disputeCount > 2) {
     riskScore += 10;
     factors.push('Multiple disputes filed');
@@ -191,10 +212,6 @@ function localRiskScore(borrowerMetrics) {
  * DISPUTE ANALYSIS
  * ============================================================ */
 
-/**
- * Analyze dispute using Gemini (free)
- * Falls back to neutral heuristic analysis on failure
- */
 async function analyzeDispute(disputeData) {
   const { reason, evidence, loanAmount, borrowerName, lenderName } = disputeData;
 
@@ -224,9 +241,9 @@ Provide your analysis in the following JSON format:
 
 Respond ONLY with the JSON object, no additional text.`;
 
-      console.log(`[Gemini] Analyzing dispute: "${reason.substring(0, 50)}..."`);
-      const result = await invokeGemini(prompt);
-      console.log(`[Gemini] Dispute analysis complete. Confidence: ${result.confidence}%`);
+      console.log(`[AI] Analyzing dispute: "${String(reason).substring(0, 50)}..."`);
+      const { data: result, provider } = await invokeAI(prompt);
+      console.log(`[AI] Dispute analysis via ${provider}. Confidence: ${result.confidence}%`);
 
       return {
         success: true,
@@ -235,11 +252,11 @@ Respond ONLY with the JSON object, no additional text.`;
         confidence: result.confidence,
         flags: result.flags || [],
         nextSteps: result.nextSteps,
-        source: 'gemini',
+        source: provider,
       };
     } catch (err) {
-      console.error('[Gemini] Dispute analysis error:', err.message);
-      console.log('[Gemini] Falling back to heuristic analysis...');
+      console.error('[AI] Dispute analysis providers failed:', err.message);
+      console.log('[AI] Falling back to heuristic analysis...');
     }
   }
 
@@ -249,12 +266,13 @@ Respond ONLY with the JSON object, no additional text.`;
 
   if (lower.includes('delay') || lower.includes('late')) flags.push('Repayment delay reported');
   if (lower.includes('error') || lower.includes('technical')) flags.push('Claims technical issue');
+  if (lower.includes('job') || lower.includes('unemploy')) flags.push('Borrower cites loss of income');
   if (lower.includes('fraud') || lower.includes('scam')) flags.push('⚠️ Serious allegation - manual review recommended');
   if (flags.length === 0) flags.push('General disagreement on terms');
 
   return {
     success: true,
-    summary: `Dispute regarding loan of Ksh ${loanAmount}: ${reason.substring(0, 100)}`,
+    summary: `Dispute regarding loan of Ksh ${loanAmount}: ${String(reason).substring(0, 100)}`,
     suggestion: 'Review repayment history for both parties; if borrower history is strong, grant a short grace period (3-5 days) before escalation.',
     confidence: 60,
     flags,
@@ -264,27 +282,20 @@ Respond ONLY with the JSON object, no additional text.`;
 }
 
 /**
- * Health check - verify Gemini connectivity
+ * Health check - reports which provider is active
  */
 async function healthCheck() {
   if (!isConfigured()) {
-    return {
-      status: 'local-rules',
-      note: 'GEMINI_API_KEY not set - using local rule-based scoring',
-    };
+    return { status: 'local-rules', note: 'No AI keys set - using local rule-based scoring' };
   }
 
   try {
     const result = await getRiskScore('health-check', {
-      totalLoans: 0,
-      defaultRate: 0,
-      avgRepaymentDays: 30,
-      loanFrequency: 0,
-      disputeCount: 0,
+      totalLoans: 0, defaultRate: 0, avgRepaymentDays: 30, loanFrequency: 0, disputeCount: 0,
     });
     return {
-      status: result.source === 'gemini' ? 'healthy' : 'local-rules',
-      model: GEMINI_MODEL,
+      status: result.source,
+      note: result.source === 'local-rules' ? 'Providers unreachable - used fallback' : `Live via ${result.source}`,
     };
   } catch (err) {
     return { status: 'error', error: err.message };
