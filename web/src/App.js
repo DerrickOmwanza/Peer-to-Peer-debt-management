@@ -13,7 +13,7 @@ import Wallet from './pages/Wallet';
 import RiskScore from './pages/RiskScore';
 import Disputes from './pages/Disputes';
 import AdminDashboard from './components/AdminDashboard';
-import './App.css';
+import './index.css';
 
 function App() {
   return (

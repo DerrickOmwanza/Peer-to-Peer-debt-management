@@ -2,7 +2,7 @@ import React, { useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { AuthContext } from '../context/AuthContext';
-import './Auth.css';
+import './index.css';
 
 export default function Login() {
   const [email, setEmail] = useState('john@example.com');
@@ -15,7 +15,7 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setError('');
+    setError '';
 
     try {
       const response = await authAPI.login({ email, password });
@@ -29,20 +29,29 @@ export default function Login() {
   };
 
   return (
-    <div className="auth-container">
+    <div className="auth-page">
       <div className="auth-card">
-        <h1>Login</h1>
-        {error && <div className="error">{error}</div>}
-        <form onSubmit={handleSubmit}>
+        <div className="auth-header">
+          <h1>🏦 M-PESA Debt</h1>
+          <p className="auth-subtitle">Peer-to-Peer Lending Platform</p>
+        </div>
+
+        {error && <div className="alert alert-error" role="alert">
+          <span>⚠️</span> {error}
+        </div>}
+
+        <form onSubmit={handleSubmit} className="auth-form">
           <div className="form-group">
-            <label>Email</label>
+            <label>Email Address</label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              aria-label="Email"
             />
           </div>
+
           <div className="form-group">
             <label>Password</label>
             <input
@@ -50,15 +59,19 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              aria-label="Password"
             />
           </div>
-          <button type="submit" disabled={loading}>
-            {loading ? 'Logging in...' : 'Login'}
+
+          <button type="submit" disabled={loading} className="btn btn-primary w-100">
+            {loading ? 'Logging in...' : 'Login to Account'}
           </button>
         </form>
-        <p>
-          Don't have an account? <Link to="/register">Register</Link>
-        </p>
+
+        <div className="auth-footer">
+          <p>Don't have an account? <Link to="/register" className="link-primary">Register</Link></p>
+          <p>Forgot <Link to="#" className="link-primary">password?</Link></p>
+        </div>
       </div>
     </div>
   );

@@ -6,7 +6,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { getDisputeQueue, getAdminStats, resolveDispute } from '../services/novaApi';
-import './AdminDashboard.css';
+import './index.css';
 
 const AdminDashboard = () => {
   const [disputes, setDisputes] = useState([]);
@@ -46,7 +46,7 @@ const AdminDashboard = () => {
 
   const handleResolveDispute = async () => {
     if (!selectedDispute || !resolutionNote.trim()) {
-      alert('Please provide a resolution note');
+      showError('Please provide a resolution note');
       return;
     }
 
@@ -66,9 +66,9 @@ const AdminDashboard = () => {
       );
       setSelectedDispute(null);
       setResolutionNote('');
-      alert('Dispute resolved successfully');
+      showSuccess('Dispute resolved successfully');
     } else {
-      alert(`Failed to resolve: ${result.error}`);
+      showError(`Failed to resolve: ${result.error}`);
     }
   };
 
@@ -83,6 +83,17 @@ const AdminDashboard = () => {
       (new Date() - new Date(createdAt)) / (1000 * 60 * 60 * 24)
     );
     return days;
+  };
+
+  // Helper functions for alerts
+  const showError = (message) => {
+    setError(message);
+    setTimeout(() => setError(''), 5000);
+  };
+
+  const showSuccess = (message) => {
+    setSuccess(message);
+    setTimeout(() => setSuccess(''), 5000);
   };
 
   return (
@@ -122,9 +133,7 @@ const AdminDashboard = () => {
         <div className="error-message">
           <span>⚠️</span>
           <span>{error}</span>
-          <button onClick={fetchData} className="retry-btn">
-            Retry
-          </button>
+          <button onClick={fetchData} className="retry-btn">Retry</button>
         </div>
       )}
 
@@ -133,8 +142,8 @@ const AdminDashboard = () => {
         <h2>Dispute Queue ({disputes.length})</h2>
 
         {loading ? (
-          <div className="loading-spinner">
-            <div className="spinner"></div>
+          <div className="loading-card">
+            <div className="loading-spinner"></div>
             <p>Loading disputes...</p>
           </div>
         ) : disputes.length === 0 ? (
@@ -146,10 +155,7 @@ const AdminDashboard = () => {
             {disputes.map((dispute) => (
               <div
                 key={dispute.id}
-                className={`dispute-item ${
-                  selectedDispute?.id === dispute.id ? 'selected' : ''
-                }`}
-                onClick={() => setSelectedDispute(dispute)}
+                className="dispute-item"
               >
                 <div className="dispute-header">
                   <div className="dispute-title">
@@ -182,11 +188,7 @@ const AdminDashboard = () => {
                       {dispute.nova_confidence && (
                         <span
                           className="badge-confidence"
-                          style={{
-                            backgroundColor: getConfidenceColor(
-                              dispute.nova_confidence
-                            )
-                          }}
+                          style={{ backgroundColor: getConfidenceColor(dispute.nova_confidence) }}
                         >
                           {dispute.nova_confidence}% confidence
                         </span>
@@ -291,15 +293,15 @@ const AdminDashboard = () => {
 
                 {selectedDispute.nova_flags &&
                   selectedDispute.nova_flags.length > 0 && (
-                    <div className="nova-item">
-                      <h4>Flags</h4>
-                      <ul className="flags-list">
-                        {selectedDispute.nova_flags.map((flag, index) => (
-                          <li key={index}>🚩 {flag}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+                  <div className="nova-item">
+                    <h4>Flags</h4>
+                    <ul className="flags-list">
+                      {selectedDispute.nova_flags.map((flag, index) => (
+                        <li key={index}>🚩 {flag}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </section>
             )}
 

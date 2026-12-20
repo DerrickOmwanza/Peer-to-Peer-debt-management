@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authAPI } from '../services/api';
-import './Auth.css';
+import './index.css';
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -35,11 +35,18 @@ export default function Register() {
   };
 
   return (
-    <div className="auth-container">
+    <div className="auth-page">
       <div className="auth-card">
-        <h1>Register</h1>
-        {error && <div className="error">{error}</div>}
-        <form onSubmit={handleSubmit}>
+        <div className="auth-header">
+          <h1>📝 Create Account</h1>
+          <p className="auth-subtitle">Join the P2P Lending Community</p>
+        </div>
+
+        {error && <div className="alert alert-error" role="alert">
+          <span>⚠️</span> {error}
+        </div>}
+
+        <form onSubmit={handleSubmit} className="auth-form">
           <div className="form-group">
             <label>Full Name</label>
             <input
@@ -47,9 +54,12 @@ export default function Register() {
               name="full_name"
               value={formData.full_name}
               onChange={handleChange}
+              placeholder="John Doe"
               required
+              aria-label="Full Name"
             />
           </div>
+
           <div className="form-group">
             <label>Phone Number</label>
             <input
@@ -59,18 +69,23 @@ export default function Register() {
               onChange={handleChange}
               placeholder="+254..."
               required
+              aria-label="Phone Number"
             />
           </div>
+
           <div className="form-group">
-            <label>Email</label>
+            <label>Email Address</label>
             <input
               type="email"
               name="email"
               value={formData.email}
               onChange={handleChange}
+              placeholder="john@example.com"
               required
+              aria-label="Email"
             />
           </div>
+
           <div className="form-group">
             <label>Password</label>
             <input
@@ -78,16 +93,20 @@ export default function Register() {
               name="password"
               value={formData.password}
               onChange={handleChange}
+              placeholder="••••••••"
               required
+              aria-label="Password"
             />
           </div>
-          <button type="submit" disabled={loading}>
-            {loading ? 'Registering...' : 'Register'}
+
+          <button type="submit" disabled={loading} className="btn btn-primary w-100">
+            {loading ? 'Registering...' : 'Create Account'}
           </button>
         </form>
-        <p>
-          Already have an account? <Link to="/login">Login</Link>
-        </p>
+
+        <div className="auth-footer">
+          <p>Already have an account? <Link to="/login" className="link-primary">Login</Link></p>
+        </div>
       </div>
     </div>
   );

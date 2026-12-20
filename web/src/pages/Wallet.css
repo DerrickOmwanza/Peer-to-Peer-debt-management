@@ -240,6 +240,11 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  max-height: 400px;
+  overflow-y: auto;
+  padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d2fe #f1f1f1;
 }
 
 .transaction-item {

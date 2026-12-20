@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { loanAPI } from '../services/api';
 import { AuthContext } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
-import './Pages.css';
+import './index.css';
 
 const CBK_BASE_RATE = 10.75;
 const RISK_PREMIUM = 3.0;
@@ -63,7 +63,7 @@ export default function RequestLoan() {
     e.preventDefault();
     setLoading(true);
     setError('');
-    setSuccess('');
+    setSuccess '';
 
     try {
       const interestCalc = calculateInterest();
@@ -93,8 +93,7 @@ export default function RequestLoan() {
   const interestCalc = calculateInterest();
 
   return (
-    <>
-      <Navbar />
+    <><Navbar />
       <div className="loan-request-page">
         {/* Top Navigation */}
         <div className="loan-top-bar">
@@ -372,8 +371,13 @@ export default function RequestLoan() {
               Complete the details below to send your loan request to the lender.
             </p>
 
-            {error && <div className="error">{error}</div>}
-            {success && <div className="success">{success}</div>}
+            {error && <div className="alert alert-error" role="alert">
+              <span>⚠️</span> {error}
+            </div>}
+
+            {success && <div className="alert alert-success" role="alert">
+              <span>✅</span> {success}
+            </div>}
 
             <form onSubmit={handleSubmit}>
               <div className="form-group">
@@ -472,7 +476,7 @@ export default function RequestLoan() {
                 />
               </div>
 
-              <button type="submit" disabled={loading}>
+              <button type="submit" disabled={loading} className="btn btn-primary w-100">
                 {loading ? 'Submitting...' : 'Send Loan Request to Lender'}
               </button>
             </form>
