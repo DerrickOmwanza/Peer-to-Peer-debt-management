@@ -37,10 +37,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Something went wrong', message: err.message });
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-  console.log('Database connected');
-});
+// Start server only when run directly (node server.js).
+// When required by api/index.js (Vercel serverless), export the app instead.
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+    console.log('Database connected');
+  });
+}
 
 module.exports = app;

@@ -1,0 +1,24 @@
+# Keep serverless deployments lean - only backend runtime files are needed
+web/
+android/
+docs/
+tests/
+scripts/
+data/
+node_modules/
+.git/
+.idea/
+.vscode/
+.qodo/
+.zencoder/
+.zenflow/
+.env
+.env.local
+*.md
+*.docx
+*.ps1
+*.sql
+*.txt
+package-lock.json
+postman-collection.json
+ussd-postman-collection.json

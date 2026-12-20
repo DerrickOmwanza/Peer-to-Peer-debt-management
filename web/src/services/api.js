@@ -1,6 +1,9 @@
 import axios from 'axios';
 
-const API_BASE = 'http://localhost:5000/api';
+// API base URL: set REACT_APP_API_BASE_URL in production (Vercel),
+// falls back to local backend for development.
+const API_BASE =
+  process.env.REACT_APP_API_BASE_URL || 'http://localhost:5000/api';
 
 const api = axios.create({
   baseURL: API_BASE,
