@@ -27,7 +27,8 @@ const base = 'http://localhost:5000/api';
   const risk = await axios.get(base + '/risk/score', auth);
   const r = risk.data;
   console.log('2. RISK SCORE: OK');
-  console.log('   Engine: ' + r.source + (r.source === 'gemini' ? '  <-- REAL AI ACTIVE' : '  <-- still local rules'));
+  const isRealAI = ['gemini', 'groq'].includes(r.source);
+  console.log('   Engine: ' + r.source + (isRealAI ? '  <-- REAL AI ACTIVE' : '  <-- local rules'));
   console.log('   Score: ' + r.risk_score + '/100  Band: ' + r.risk_band + '  Recommendation: ' + r.recommendation);
   console.log('   Factors: ' + JSON.stringify(r.key_factors));
   console.log('   Reasoning: ' + String(r.reasoning).substring(0, 200) + '\n');
@@ -44,7 +45,8 @@ const base = 'http://localhost:5000/api';
   const rs = loan.data.riskScore;
   console.log('3. LOAN REQUEST: OK (agreement ' + String(loan.data.agreement_id).substring(0, 8) + '...)');
   if (rs) {
-    console.log('   Engine: ' + rs.source + (rs.source === 'gemini' ? '  <-- REAL AI ACTIVE' : '  <-- fallback: ' + (rs.error || 'local rules')));
+    const loanRealAI = ['gemini', 'groq'].includes(rs.source);
+    console.log('   Engine: ' + rs.source + (loanRealAI ? '  <-- REAL AI ACTIVE' : '  <-- fallback: ' + (rs.error || 'local rules')));
     console.log('   Score: ' + rs.riskScore + '/100 (' + rs.riskBand + ') -> ' + rs.recommendation);
     console.log('   AI reasoning: ' + String(rs.reasoning).substring(0, 200) + '\n');
   }

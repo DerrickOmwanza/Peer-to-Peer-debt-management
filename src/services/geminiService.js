@@ -113,18 +113,31 @@ Based on these metrics, provide a risk assessment in the following JSON format:
   "reasoning": "<2-3 sentence explanation>"
 }
 
+IMPORTANT SCALE SEMANTICS:
+- riskScore measures DEFAULT RISK: 0 = zero risk (safest borrower), 100 = maximum risk (likely to default).
+- riskBand must be derived from riskScore: Low = 0-33, Medium = 34-66, High = 67-100.
+- A borrower with no defaults, early repayments, and no disputes should score near 0-25.
+
 Respond ONLY with the JSON object, no additional text.`;
 
       console.log(`[AI] Requesting risk score for borrower ${borrowerId}...`);
       const { data: result, provider } = await invokeAI(prompt);
-      console.log(`[AI] Risk score via ${provider}: ${result.riskScore} (${result.riskBand})`);
+
+      // Normalize: enforce scale semantics regardless of model interpretation
+      let score = Math.max(0, Math.min(100, Math.round(Number(result.riskScore) || 0)));
+      const band = score <= 33 ? 'Low' : score <= 66 ? 'Medium' : 'High';
+      let recommendation = ['Approve', 'Decline', 'Conditional'].includes(result.recommendation)
+        ? result.recommendation
+        : band === 'Low' ? 'Approve' : band === 'Medium' ? 'Conditional' : 'Decline';
+
+      console.log(`[AI] Risk score via ${provider}: ${score} (${band})`);
 
       return {
         success: true,
-        riskScore: Number(result.riskScore),
-        riskBand: result.riskBand,
+        riskScore: score,
+        riskBand: band,
         keyFactors: result.keyFactors || [],
-        recommendation: result.recommendation,
+        recommendation,
         reasoning: result.reasoning,
         source: provider,
       };
