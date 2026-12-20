@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { verifyToken } = require('../middleware/auth');
+const { getRiskScore } = require('../services/geminiService');
 
 // Get current user's risk score
 router.get('/score', verifyToken, async (req, res) => {
@@ -51,60 +52,20 @@ router.get('/score', verifyToken, async (req, res) => {
       loan_frequency: Number(rawMetrics.loan_frequency) || 0,
     };
 
-    // Simple risk scoring algorithm (no Nova for now)
-    let riskScore = 50; // Starting baseline
-    const factors = [];
+    // AI risk scoring via Gemini (free) with local rule-based fallback
+    const riskResult = await getRiskScore(borrowerId, {
+      totalLoans: metrics.total_loans,
+      defaultRate: metrics.default_rate,
+      avgRepaymentDays: metrics.avg_repayment_days,
+      loanFrequency: metrics.loan_frequency,
+      disputeCount: 0, // disputes table may not exist for this user yet
+    });
 
-    // Adjust based on default rate
-    if (metrics.default_rate > 30) {
-      riskScore += 30;
-      factors.push('High default rate on previous loans');
-    } else if (metrics.default_rate > 10) {
-      riskScore += 15;
-      factors.push('Some defaults on previous loans');
-    } else if (metrics.default_rate === 0 && metrics.total_loans > 0) {
-      riskScore -= 15;
-      factors.push('Perfect repayment history');
-    }
-
-    // Adjust based on loan frequency
-    if (metrics.loan_frequency >= 4) {
-      riskScore -= 10;
-      factors.push('Consistent loan activity');
-    } else if (metrics.loan_frequency === 0) {
-      riskScore += 10;
-      factors.push('New borrower - no loan history');
-    }
-
-    // Adjust based on repayment days
-    if (metrics.avg_repayment_days > 60) {
-      riskScore += 10;
-      factors.push('Long repayment periods');
-    } else if (metrics.avg_repayment_days < 30) {
-      riskScore -= 5;
-      factors.push('Quick repayment periods');
-    }
-
-    // Determine risk band and recommendation
-    let riskBand, recommendation;
-    if (riskScore <= 33) {
-      riskBand = 'Low';
-      recommendation = 'Approve';
-    } else if (riskScore <= 66) {
-      riskBand = 'Medium';
-      recommendation = 'Conditional';
-    } else {
-      riskBand = 'High';
-      recommendation = 'Decline';
-    }
-
-    // Ensure score is within bounds
-    riskScore = Math.max(0, Math.min(100, riskScore));
-
-    // Create reasoning
-    const reasoning = `Assessment based on ${metrics.total_loans} loan(s) with ${metrics.default_rate.toFixed(1)}% default rate. ` +
-      `Average repayment period: ${metrics.avg_repayment_days.toFixed(0)} days. ` +
-      factors.join(', ') + '.';
+    const riskScore = riskResult.riskScore;
+    const riskBand = riskResult.riskBand;
+    const recommendation = riskResult.recommendation;
+    const factors = riskResult.keyFactors || [];
+    const reasoning = riskResult.reasoning;
 
     // Save to database (upsert to handle unique constraint)
     const insertQuery = await pool.query(
@@ -129,7 +90,7 @@ router.get('/score', verifyToken, async (req, res) => {
       reasoning: savedScore.reasoning,
       calculated_at: savedScore.calculated_at,
       expires_at: savedScore.expires_at,
-      source: 'calculated'
+      source: riskResult.source
     });
   } catch (err) {
     console.error('[Risk Score Error]:', err);

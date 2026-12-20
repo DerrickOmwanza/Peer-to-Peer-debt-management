@@ -3,7 +3,7 @@ const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
 const { verifyToken } = require('../middleware/auth');
-const { getRiskScore } = require('../services/novaService');
+const { getRiskScore } = require('../services/geminiService');
 const { sendAgreementEmail } = require('../services/emailService');
 
 const CBK_BASE_RATE = 10.75;
@@ -89,11 +89,11 @@ router.post('/request', verifyToken, async (req, res) => {
 
     // Normalize phone number (remove +, leading 0)
     const normalizedPhone = normalizePhoneNumber(lender_phone);
-    
-    // Get lender by phone
+
+    // Get lender by phone (match both stored formats: +254... and 254...)
     const lender = await pool.query(
-      'SELECT id, full_name, email FROM users WHERE phone_number = $1',
-      [normalizedPhone]
+      'SELECT id, full_name, email FROM users WHERE phone_number IN ($1, $2)',
+      [normalizedPhone, '+' + normalizedPhone]
     );
     
     if (lender.rows.length === 0) {

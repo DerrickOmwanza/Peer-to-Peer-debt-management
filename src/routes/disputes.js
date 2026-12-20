@@ -8,7 +8,7 @@ const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
 const { verifyToken } = require('../middleware/auth');
-const { analyzeDispute } = require('../services/novaService');
+const { analyzeDispute } = require('../services/geminiService');
 
 /**
  * GET /api/disputes

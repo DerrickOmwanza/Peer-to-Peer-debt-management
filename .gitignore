@@ -15,3 +15,4 @@ build/
 *.swo
 *~
 .VS_Code/
+.neon
