@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Amani — Logo Mark Proposals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #07090F;
+    --indigo: #4F46E5;
+    --violet: #7C3AED;
+    --cyan: #22B8CF;
+    --light: #FFFFFF;
+    --light-text: #0F1222;
+    --line: rgba(255,255,255,.1);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Sora', system-ui, sans-serif; background: #0B0E17; color: #EDEFF7; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-weight: 600; font-size: 28px; letter-spacing: -0.02em; }
+  .sub { color: #9AA3B5; font-size: 14px; margin-top: 8px; }
+  .proposal {
+    margin-top: 40px; border: 1px solid var(--line); border-radius: 18px;
+    padding: 28px; background: rgba(255,255,255,.03);
+  }
+  .proposal h2 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .tag { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 999px;
+         background: rgba(124,58,237,.2); color: #C4B5FD; letter-spacing: .04em; }
+  .story { color: #9AA3B5; font-size: 14px; margin-top: 8px; max-width: 640px; line-height: 1.55; }
+  .paths { margin-top: 6px; color: #6B7280; font-size: 12px; }
+  .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px; margin-top: 24px; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cell small { color: #6B7280; font-size: 11px; }
+  .chip-dark { background: var(--ink); border: 1px solid rgba(255,255,255,.12); border-radius: 14px;
+               display: flex; align-items: center; justify-content: center; }
+  .appicon { border-radius: 22%; background: linear-gradient(135deg,#4F46E5 0%,#7C3AED 55%,#22B8CF 100%);
+             display: flex; align-items: center; justify-content: center; }
+  .lockup { display: flex; align-items: center; gap: 12px; }
+  .wordmark { font-weight: 600; letter-spacing: -0.02em; }
+  .divider { height: 1px; background: var(--line); margin: 56px 0 0; }
+  /* Light section */
+  .light { background: var(--light); color: var(--light-text); margin-top: 56px;
+           border-radius: 18px; border: 1px solid #E7E9F2; padding: 28px; }
+  .light .story, .light .cell small, .light .paths { color: #6B7280; }
+  .light .chip-dark { background: var(--ink); }
+  .light .appicon { background: linear-gradient(135deg,#4F46E5 0%,#7C3AED 55%,#22B8CF 100%); }
+  .note { margin-top: 14px; font-size: 13px; color: #9AA3B5; }
+  .rec { margin-top: 48px; border-left: 3px solid #7C3AED; padding: 4px 0 4px 18px; }
+  .rec h3 { font-size: 15px; font-weight: 600; }
+  .rec p { color: #9AA3B5; font-size: 14px; margin-top: 6px; line-height: 1.6; max-width: 720px; }
+</style>
+</head>
+<body>
+
+<!-- ===== Shared gradient + symbols (one definition, reused everywhere) ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="gSummit" gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="54" y2="58">
+      <stop offset="0" stop-color="#4F46E5"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#22B8CF"/>
+    </linearGradient>
+    <linearGradient id="gEncounter" gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="54" y2="58">
+      <stop offset="0" stop-color="#4F46E5"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#22B8CF"/>
+    </linearGradient>
+    <linearGradient id="gFold" gradientUnits="userSpaceOnUse" x1="8" y1="6" x2="56" y2="58">
+      <stop offset="0" stop-color="#4F46E5"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#22B8CF"/>
+    </linearGradient>
+
+    <!-- PROPOSAL 1 · SUMMIT — the mirrored-halves A (3 paths) -->
+    <symbol id="mark-summit" viewBox="0 0 64 64">
+      <path style="fill:var(--mk,url(#gSummit))" d="M9 52 L26.5 10 L33 10 L15.5 52 Z"/>
+      <path style="fill:var(--mk,url(#gSummit))" d="M57 52 L39.5 10 L33 10 L50.5 52 Z"/>
+      <path style="fill:var(--mk,url(#gSummit))" d="M21.8 35 L43 35 L44.3 41 L20.5 41 Z"/>
+    </symbol>
+
+    <!-- PROPOSAL 2 · ENCOUNTER — two arcs + center dot (3 paths, rounded strokes) -->
+    <symbol id="mark-encounter" viewBox="0 0 64 64">
+      <path style="fill:none;stroke:var(--mk,url(#gEncounter))" stroke-width="9" stroke-linecap="round"
+            d="M39.2 12.3 A21 21 0 0 1 39.2 51.7"/>
+      <path style="fill:none;stroke:var(--mk,url(#gEncounter))" stroke-width="9" stroke-linecap="round"
+            d="M24.8 12.3 A21 21 0 0 0 24.8 51.7"/>
+      <path style="fill:var(--mk,url(#gEncounter))"
+            d="M32 26 a6 6 0 1 1 0 12 a6 6 0 1 1 0 -12 Z"/>
+    </symbol>
+
+    <!-- PROPOSAL 3 · THE FOLD — rounded diamond split by a wave seam (2 mirrored paths) -->
+    <symbol id="mark-fold" viewBox="0 0 64 64">
+      <path style="fill:var(--mk,url(#gFold))"
+            d="M32 6 L36.95 10.95 L53.05 27.05 Q58 32 53.05 36.95 L36.95 53.05 L32 58 C42 46 26 40 34 32 C42 24 26 18 32 6 Z"/>
+      <path style="fill:var(--mk,url(#gFold))"
+            d="M32 6 L27.05 10.95 L10.95 27.05 Q6 32 10.95 36.95 L27.05 53.05 L32 58 C22 46 38 40 30 32 C22 24 38 18 32 6 Z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <h1>Amani — Logo Mark Proposals</h1>
+  <p class="sub">Three directions · gradient indigo → violet → cyan · every part a separate, animatable path · judged at 32px.</p>
+
+  <!-- ============ PROPOSAL 1 ============ -->
+  <section class="proposal">
+    <h2>01 · Summit <span class="tag">the mirrored-halves A</span></h2>
+    <p class="story">The “A” built from two mirrored halves meeting at one peak, with a floating crossbar bridging them.
+       Two parties leaning toward each other; the bridge is the agreement. Most letter-linked option — reads as
+       <strong>A</strong> instantly next to the wordmark and survives on its own as an app icon.</p>
+    <p class="paths">3 paths · animation: halves glide in from opposite corners, crossbar draws left→right, then settles.</p>
+    <div class="row">
+      <div class="cell"><svg width="96" height="96"><use href="#mark-summit"/></svg><small>96px</small></div>
+      <div class="cell"><svg width="48" height="48"><use href="#mark-summit"/></svg><small>48px</small></div>
+      <div class="cell"><svg width="32" height="32"><use href="#mark-summit"/></svg><small>32px</small></div>
+      <div class="cell"><div class="chip-dark" style="width:72px;height:72px"><svg width="44" height="44" style="--mk:#fff"><use href="#mark-summit"/></svg></div><small>white on ink</small></div>
+      <div class="cell"><div class="appicon" style="width:72px;height:72px"><svg width="44" height="44" style="--mk:#fff"><use href="#mark-summit"/></svg></div><small>app icon</small></div>
+      <div class="cell"><div class="lockup"><svg width="40" height="40"><use href="#mark-summit"/></svg><span class="wordmark" style="font-size:26px">Amani</span></div><small>lockup</small></div>
+    </div>
+  </section>
+
+  <!-- ============ PROPOSAL 2 ============ -->
+  <section class="proposal">
+    <h2>02 · Encounter <span class="tag">two arcs, one calm center</span></h2>
+    <p class="story">Two rounded arcs lean toward each other without closing, holding a single point of balance at the center.
+       Two people; peace between them. The calmest and most abstract option — no letter, pure gesture.
+       Reads beautifully tiny; the round caps keep it soft.</p>
+    <p class="paths">3 paths (2 stroked arcs + dot) · animation: arcs sweep in from top and bottom, dot blooms in the center.</p>
+    <div class="row">
+      <div class="cell"><svg width="96" height="96"><use href="#mark-encounter"/></svg><small>96px</small></div>
+      <div class="cell"><svg width="48" height="48"><use href="#mark-encounter"/></svg><small>48px</small></div>
+      <div class="cell"><svg width="32" height="32"><use href="#mark-encounter"/></svg><small>32px</small></div>
+      <div class="cell"><div class="chip-dark" style="width:72px;height:72px"><svg width="44" height="44" style="--mk:#fff"><use href="#mark-encounter"/></svg></div><small>white on ink</small></div>
+      <div class="cell"><div class="appicon" style="width:72px;height:72px"><svg width="44" height="44" style="--mk:#fff"><use href="#mark-encounter"/></svg></div><small>app icon</small></div>
+      <div class="cell"><div class="lockup"><svg width="40" height="40"><use href="#mark-encounter"/></svg><span class="wordmark" style="font-size:26px">Amani</span></div><small>lockup</small></div>
+    </div>
+  </section>
+
+  <!-- ============ PROPOSAL 3 ============ -->
+  <section class="proposal">
+    <h2>03 · The Fold <span class="tag">a gem held at peace</span></h2>
+    <p class="story">A rounded diamond — value, kept safe — split by a soft wave seam: the brand’s wave living inside the mark itself.
+       Two mirrored halves touch only at the tips and breathe apart at the waist. The most ownable silhouette of the three;
+       the one people will describe to someone else.</p>
+    <p class="paths">2 mirrored paths · animation: halves rotate in from opposite sides, seam breathes open, then settles.</p>
+    <div class="row">
+      <div class="cell"><svg width="96" height="96"><use href="#mark-fold"/></svg><small>96px</small></div>
+      <div class="cell"><svg width="48" height="48"><use href="#mark-fold"/></svg><small>48px</small></div>
+      <div class="cell"><svg width="32" height="32"><use href="#mark-fold"/></svg><small>32px</small></div>
+      <div class="cell"><div class="chip-dark" style="width:72px;height:72px"><svg width="44" height="44" style="--mk:#fff"><use href="#mark-fold"/></svg></div><small>white on ink</small></div>
+      <div class="cell"><div class="appicon" style="width:72px;height:72px"><svg width="44" height="44" style="--mk:#fff"><use href="#mark-fold"/></svg></div><small>app icon</small></div>
+      <div class="cell"><div class="lockup"><svg width="40" height="40"><use href="#mark-fold"/></svg><span class="wordmark" style="font-size:26px">Amani</span></div><small>lockup</small></div>
+    </div>
+  </section>
+
+  <!-- ============ LIGHT MODE CHECK ============ -->
+  <section class="light">
+    <h2 style="font-size:16px;font-weight:600">Light-mode check — same marks on white</h2>
+    <p class="story" style="margin-top:6px">Contrast holds in both themes because the gradient is theme-independent.</p>
+    <div class="row">
+      <div class="cell"><svg width="64" height="64"><use href="#mark-summit"/></svg><small>01</small></div>
+      <div class="cell"><svg width="64" height="64"><use href="#mark-encounter"/></svg><small>02</small></div>
+      <div class="cell"><svg width="64" height="64"><use href="#mark-fold"/></svg><small>03</small></div>
+    </div>
+  </section>
+
+  <div class="rec">
+    <h3>My recommendation: 01 · Summit</h3>
+    <p>It is the direction your brief named, it survives every context (32px favicon, app icon, lockup, splash),
+       and its two-halves + bridge story is the strongest visual metaphor for “money between people”: two parties,
+       one connection, handled in peace. It also gives the splash sequence its best moment — two halves assembling
+       into one mark. 02 is the calmest fallback; 03 is the boldest wildcard and could later live as an in-app
+       motif (e.g., the “settled loan” badge) even if it isn’t the primary mark.</p>
+  </div>
+</div>
+</body>
+</html>
