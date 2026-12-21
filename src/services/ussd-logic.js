@@ -39,11 +39,17 @@ function validateAmount(amount) {
  */
 async function getUserByPhone(phoneNumber) {
   try {
+    // Match both stored formats (254... and +254...) like loans.js does
     const result = await db.query(
-      'SELECT id, phone_number as phone, email, full_name as name, wallet_balance FROM users WHERE phone_number = $1',
-      [phoneNumber]
+      'SELECT id, phone_number as phone, email, full_name as name, wallet_balance FROM users WHERE phone_number IN ($1, $2)',
+      [phoneNumber, `+${phoneNumber}`]
     );
-    return result.rows[0] || null;
+    const user = result.rows[0];
+    if (user) {
+      // Normalize to 254... so phone comparisons downstream are consistent
+      user.phone = user.phone.replace(/^\+/, '');
+    }
+    return user || null;
   } catch (error) {
     console.error('Error getting user:', error);
     throw error;

@@ -5,6 +5,7 @@
 
 const express = require('express');
 const router = express.Router();
+const { v4: uuidv4 } = require('uuid');
 const ussdLogic = require('../services/ussd-logic');
 const ussdSession = require('../services/ussd-session');
 const ussdMenu = require('../services/ussd-menu');
@@ -226,7 +227,7 @@ router.post('/test', async (req, res) => {
     // Use the main handler
     const session = ussdSession.getOrCreateSession(sessionId, phoneNumber);
     const user = await ussdLogic.getUserByPhone(phoneNumber) || {
-      id: 'test-user',
+      id: uuidv4(), // valid UUID so uuid-column queries don't throw
       phone: phoneNumber,
       name: 'Test User',
       wallet_balance: 5000

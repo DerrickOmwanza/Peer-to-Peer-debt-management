@@ -7,8 +7,8 @@ async function seedDatabase() {
     console.log('Seeding database with sample data...');
     
     // Create sample users
-    const user1Phone = '+254701234567';
-    const user2Phone = '+254702345678';
+    const user1Phone = '254701234567';
+    const user2Phone = '254702345678';
     const password = await bcrypt.hash('password123', 10);
     
     const user1 = await pool.query(
