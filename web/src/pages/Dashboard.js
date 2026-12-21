@@ -2,7 +2,8 @@ import React, { useState, useEffect, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { userAPI, loanAPI, notificationAPI } from '../services/api';
 import Navbar from '../components/Navbar';
-import './index.css';
+import '../index.css';
+import './Dashboard.css';
 
 export default function Dashboard() {
   const { user } = useContext(AuthContext);

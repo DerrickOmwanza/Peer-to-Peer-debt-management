@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { loanAPI } from '../services/api';
 import api from '../services/api';
 import Navbar from '../components/Navbar';
-import './index.css';
+import '../index.css';
+import './MyLoans.css';
 
 export default function MyLoans() {
   const [borrowerLoans, setBorrowerLoans] = useState([]);
@@ -36,7 +37,7 @@ export default function MyLoans() {
 
   const closeAgreementModal = () => {
     setViewingAgreement(null);
-    setAgreementContent '';
+    setAgreementContent('');
   };
 
   const fetchLoans = async () => {

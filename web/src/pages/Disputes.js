@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
 import api from '../services/api';
-import './index.css';
+import '../index.css';
+import './Disputes.css';
 
 const Disputes = () => {
   const { user } = useContext(AuthContext);

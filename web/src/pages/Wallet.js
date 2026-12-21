@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { userAPI } from '../services/api';
 import api from '../services/api';
 import Navbar from '../components/Navbar';
-import './index.css';
+import '../index.css';
+import './Wallet.css';
 
 export default function Wallet() {
   const [balance, setBalance] = useState(0);
@@ -48,7 +49,7 @@ export default function Wallet() {
 
     setSubmitting(true);
     setError('');
-    setSuccess '';
+    setSuccess('');
 
     try {
       const response = await userAPI.addFunds(parseFloat(amount));

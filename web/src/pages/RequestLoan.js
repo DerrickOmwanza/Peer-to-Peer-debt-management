@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { loanAPI } from '../services/api';
 import { AuthContext } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
-import './index.css';
+import '../index.css';
+import './Pages.css';
 
 const CBK_BASE_RATE = 10.75;
 const RISK_PREMIUM = 3.0;
@@ -63,7 +64,7 @@ export default function RequestLoan() {
     e.preventDefault();
     setLoading(true);
     setError('');
-    setSuccess '';
+    setSuccess('');
 
     try {
       const interestCalc = calculateInterest();

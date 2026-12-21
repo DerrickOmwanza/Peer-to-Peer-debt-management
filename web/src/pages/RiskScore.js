@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
 import api from '../services/api';
-import './index.css';
+import '../index.css';
+import './RiskScore.css';
 
 const RiskScore = () => {
   const { user } = useContext(AuthContext);
@@ -195,7 +196,6 @@ const RiskScore = () => {
                 </div>
               </div>
             </div>
-          </div>
 
           {/* Score Guide */}
           <div className="score-guide">
@@ -223,6 +223,7 @@ const RiskScore = () => {
                 </div>
               </div>
             </div>
+          </div>
           </div>
         )}
 

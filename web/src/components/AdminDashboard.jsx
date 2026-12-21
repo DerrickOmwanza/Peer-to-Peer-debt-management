@@ -6,13 +6,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { getDisputeQueue, getAdminStats, resolveDispute } from '../services/novaApi';
-import './index.css';
+import '../index.css';
+import './AdminDashboard.css';
 
 const AdminDashboard = () => {
   const [disputes, setDisputes] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState('');
   const [selectedDispute, setSelectedDispute] = useState(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [resolvingId, setResolvingId] = useState(null);
@@ -134,6 +136,14 @@ const AdminDashboard = () => {
           <span>⚠️</span>
           <span>{error}</span>
           <button onClick={fetchData} className="retry-btn">Retry</button>
+        </div>
+      )}
+
+      {/* Success Message */}
+      {success && (
+        <div className="success-message" role="status">
+          <span>✅</span>
+          <span>{success}</span>
         </div>
       )}
 

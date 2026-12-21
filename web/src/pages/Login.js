@@ -2,7 +2,8 @@ import React, { useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { AuthContext } from '../context/AuthContext';
-import './index.css';
+import '../index.css';
+import './Auth.css';
 
 export default function Login() {
   const [email, setEmail] = useState('john@example.com');
@@ -15,7 +16,7 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setError '';
+    setError('');
 
     try {
       const response = await authAPI.login({ email, password });

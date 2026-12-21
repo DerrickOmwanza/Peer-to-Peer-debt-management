@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { transactionAPI } from '../services/api';
 import Navbar from '../components/Navbar';
-import './index.css';
+import '../index.css';
+import './Transactions.css';
 
 export default function Transactions() {
   const [transactions, setTransactions] = useState([]);
@@ -34,7 +35,7 @@ export default function Transactions() {
     e.preventDefault();
     setSimulating(true);
     setError('');
-    setSuccess '';
+    setSuccess('');
 
     try {
       await transactionAPI.simulateIncoming(simulateForm);
