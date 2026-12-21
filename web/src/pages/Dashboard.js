@@ -1,12 +1,10 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import React, { useState, useEffect } from 'react';
 import { userAPI, loanAPI, notificationAPI } from '../services/api';
 import Navbar from '../components/Navbar';
 import '../index.css';
 import './Dashboard.css';
 
 export default function Dashboard() {
-  const { user } = useContext(AuthContext);
   const [profile, setProfile] = useState(null);
   const [loans, setLoans] = useState([]);
   const [notifications, setNotifications] = useState([]);
