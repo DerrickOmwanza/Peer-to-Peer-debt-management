@@ -16,3 +16,5 @@ build/
 *~
 .VS_Code/
 .neon
+
+.vercel
