@@ -62,7 +62,7 @@ No loans found.
   let menu = 'MY LOANS\n';
   loans.forEach((loan, index) => {
     const num = index + 1;
-    menu += `${num}. ${loan.lenderName || loan.lenderPhone.slice(-4)}
+    menu += `${num}. ${loan.lenderName || loan.lenderPhone?.slice(-4) || 'Unknown'}
    Ksh ${loan.amount} | Balance: ${loan.balance}
 `;
   });
@@ -96,7 +96,7 @@ No pending approvals.
   let menu = 'APPROVE LOANS\n';
   pendingLoans.forEach((loan, index) => {
     const num = index + 1;
-    menu += `${num}. From ${loan.borrowerName || loan.borrowerPhone.slice(-4)}
+    menu += `${num}. From ${loan.borrowerName || loan.borrowerPhone?.slice(-4) || 'Unknown'}
    Ksh ${loan.amount}
 `;
   });

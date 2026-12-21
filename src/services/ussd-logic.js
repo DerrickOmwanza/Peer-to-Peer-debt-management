@@ -63,16 +63,19 @@ async function getUserBorrowerLoans(userId) {
   try {
     const result = await db.query(`
       SELECT 
-        id, 
-        lender_id,
-        principal_amount as amount, 
-        remaining_balance as balance,
-        repayment_amount,
-        status,
-        created_at
-      FROM loans 
-      WHERE borrower_id = $1 
-      ORDER BY created_at DESC
+        l.id, 
+        l.lender_id,
+        l.principal_amount as amount, 
+        l.remaining_balance as balance,
+        l.repayment_amount,
+        l.status,
+        l.created_at,
+        u.full_name as "lenderName",
+        u.phone_number as "lenderPhone"
+      FROM loans l
+      JOIN users u ON l.lender_id = u.id
+      WHERE l.borrower_id = $1 
+      ORDER BY l.created_at DESC
     `, [userId]);
     
     return result.rows;
@@ -95,8 +98,8 @@ async function getUserLenderLoans(userId) {
         l.remaining_balance as balance,
         l.repayment_amount,
         l.status,
-        u.full_name as borrower_name,
-        u.phone_number as borrower_phone
+        u.full_name as "borrowerName",
+        u.phone_number as "borrowerPhone"
       FROM loans l
       JOIN users u ON l.borrower_id = u.id
       WHERE l.lender_id = $1
@@ -122,8 +125,8 @@ async function getPendingApprovals(userId) {
         l.principal_amount as amount,
         l.repayment_amount,
         l.status,
-        u.full_name as borrower_name,
-        u.phone_number as borrower_phone
+        u.full_name as "borrowerName",
+        u.phone_number as "borrowerPhone"
       FROM loans l
       JOIN users u ON l.borrower_id = u.id
       WHERE l.lender_id = $1 AND l.status = 'pending'
