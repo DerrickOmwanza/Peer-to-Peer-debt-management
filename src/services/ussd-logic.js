@@ -216,7 +216,7 @@ async function approveLoan(loanId, lenderId) {
     await db.query(`
       INSERT INTO notifications 
       (id, user_id, notification_type, message, status)
-      VALUES ($1, $2, 'approval', 'Your loan request for Ksh ${loan.amount} has been approved', 'unread')
+      VALUES ($1, $2, 'approval', 'Your loan request for Ksh ${loan.principal_amount} has been approved', 'unread')
     `, [require('uuid').v4(), loan.borrower_id]);
 
     return loan;
@@ -273,7 +273,7 @@ async function getWalletBalance(userId) {
 async function getPendingLoanBalance(userId) {
   try {
     const result = await db.query(`
-      SELECT COALESCE(SUM(balance), 0) as total
+      SELECT COALESCE(SUM(remaining_balance), 0) as total
       FROM loans
       WHERE borrower_id = $1 AND status IN ('pending', 'approved')
     `, [userId]);
