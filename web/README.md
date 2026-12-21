@@ -43,3 +43,6 @@ npm run build    # production build → dist/
 Vercel project `p2p-debt-frontend` — Git-connected: every push to `main`
 auto-deploys Production. Framework pinned in `vercel.json` (`vite`,
 output `dist/`).
+
+> Monorepo note: this project's Vercel **Root Directory** must stay set to
+> `web` so Git builds compile the frontend, not the repo root (backend).
