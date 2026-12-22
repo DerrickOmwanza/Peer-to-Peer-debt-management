@@ -7,17 +7,19 @@
  * (mock today, real API in Step 3) does the work.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import AuthLayout from './components/auth/AuthLayout';
 import LoginScreen from './screens/auth/LoginScreen';
+import SplashScreen from './screens/auth/SplashScreen';
 import InputScreen from './screens/auth/InputScreen';
 import CodeScreen from './screens/auth/CodeScreen';
 import CheckingScreen from './screens/auth/CheckingScreen';
 import SuccessScreen from './screens/auth/SuccessScreen';
 import HomeScreen from './screens/HomeScreen';
-import { oauth, verifyCode } from './services/authService';
+import { getSession, oauth, verifyCode } from './services/authService';
 import { LAST_USED_KEY, MOTION } from './lib/constants';
+import { markSplashShown, shouldShowSplash } from './lib/splash';
 
 function rememberLastUsed(method) {
   try {
@@ -28,10 +30,30 @@ function rememberLastUsed(method) {
 }
 
 export default function App() {
-  const [step, setStep] = useState('login');
+  const [step, setStep] = useState(() => (shouldShowSplash() ? 'splash' : 'login'));
   const [method, setMethod] = useState(null);
   const [identity, setIdentity] = useState('');
   const [errorCount, setErrorCount] = useState(0);
+
+  /* Auth session check runs in parallel with the splash —
+     a valid session skips straight to home (wired for real in Step 3). */
+  useEffect(() => {
+    let alive = true;
+    getSession().then((session) => {
+      if (alive && session) {
+        markSplashShown();
+        setStep('home');
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const finishSplash = useCallback(() => {
+    markSplashShown();
+    setStep((s) => (s === 'splash' ? 'login' : s));
+  }, []);
 
   /* login → input */
   const chooseMethod = (m) => {
@@ -71,6 +93,8 @@ export default function App() {
 
   const renderStep = () => {
     switch (step) {
+      case 'splash':
+        return <SplashScreen key="splash" onFinish={finishSplash} />;
       case 'login':
         return <LoginScreen key="login" onMethod={chooseMethod} onOAuth={handleOAuth} />;
       case 'input':

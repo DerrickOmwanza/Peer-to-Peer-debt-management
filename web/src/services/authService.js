@@ -83,3 +83,16 @@ export async function oauth(provider) {
   }
   throw new Error('Real OAuth not wired yet.'); // TODO Step 3
 }
+
+/**
+ * Session check — runs in parallel with the splash.
+ * Resolves { user } when a valid session exists, null when signed out.
+ * The splash skips straight to home when this resolves with a user.
+ */
+export async function getSession() {
+  if (USE_MOCK) {
+    await delay(150);
+    return null; // no persistent session yet — Step 3 wires the JWT
+  }
+  throw new Error('Real API not wired yet.'); // TODO Step 3
+}

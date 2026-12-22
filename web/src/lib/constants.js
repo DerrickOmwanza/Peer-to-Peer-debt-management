@@ -34,7 +34,24 @@ export const TIMING = {
   mockDelay: 700, // mock authService latency
   resendSeconds: 30, // OTP resend countdown
   successHold: 1000, // success screen → auto-continue
-  splashBudget: 2400, // reserved for Step 2c splash
+};
+
+/**
+ * Splash choreography (ms) — total under 2.4s.
+ *  0–300      gradient field fades in
+ *  300–1100   Summit mark assembles (halves glide in, bridge draws), settles
+ *  1000–1500  wordmark rises
+ *  1400–2200  wave bands sweep diagonally, settle into login-header position
+ *  2200       login buttons stagger in (40ms apart, handled by LoginScreen)
+ */
+export const SPLASH = {
+  fieldIn: 0.3,
+  markIn: 0.3,
+  markSettle: 1.05,
+  wordmarkIn: 1.0,
+  waveSweep: 1.4,
+  waveStagger: 0.12,
+  total: 2400,
 };
 
 export const AUTH_RULES = {

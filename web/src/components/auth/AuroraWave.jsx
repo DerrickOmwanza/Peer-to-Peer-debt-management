@@ -8,6 +8,25 @@
  * Fills its parent container (height comes from the layout).
  */
 
+/** The three wave geometries — shared with the splash (Step 2c). */
+export const WAVE_LAYERS = [
+  {
+    d: 'M-120,140 C180,40 480,240 780,140 C1080,40 1380,240 1800,140 L1800,320 L-120,320 Z',
+    opacity: 0.14,
+    className: 'wave-layer-1',
+  },
+  {
+    d: 'M-120,190 C180,90 480,290 780,190 C1080,90 1380,290 1800,190 L1800,320 L-120,320 Z',
+    opacity: 0.22,
+    className: 'wave-layer-2',
+  },
+  {
+    d: 'M-120,240 C180,150 480,320 780,240 C1080,150 1380,320 1800,240 L1800,320 L-120,320 Z',
+    opacity: 0.34,
+    className: 'wave-layer-3',
+  },
+];
+
 export default function AuroraWave({ className = '' }) {
   return (
     <div className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} aria-hidden="true">
@@ -41,31 +60,19 @@ export default function AuroraWave({ className = '' }) {
           <linearGradient id="auroraWave" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#4F46E5" />
             <stop offset="50%" stopColor="#7C3AED" />
-            <stop offset="100%" stopColor="#22D3EE" />
+            <stop offset="100%" stopColor="#22B8CF" />
           </linearGradient>
         </defs>
 
-        {/* Layer 1 — back, faintest */}
-        <path
-          className="wave-layer-1"
-          d="M-120,140 C180,40 480,240 780,140 C1080,40 1380,240 1800,140 L1800,320 L-120,320 Z"
-          fill="url(#auroraWave)"
-          opacity="0.14"
-        />
-        {/* Layer 2 — middle */}
-        <path
-          className="wave-layer-2"
-          d="M-120,190 C180,90 480,290 780,190 C1080,90 1380,290 1800,190 L1800,320 L-120,320 Z"
-          fill="url(#auroraWave)"
-          opacity="0.22"
-        />
-        {/* Layer 3 — front, strongest */}
-        <path
-          className="wave-layer-3"
-          d="M-120,240 C180,150 480,320 780,240 C1080,150 1380,320 1800,240 L1800,320 L-120,320 Z"
-          fill="url(#auroraWave)"
-          opacity="0.34"
-        />
+        {WAVE_LAYERS.map((layer) => (
+          <path
+            key={layer.className}
+            className={layer.className}
+            d={layer.d}
+            fill="url(#auroraWave)"
+            opacity={layer.opacity}
+          />
+        ))}
       </svg>
     </div>
   );
