@@ -93,24 +93,28 @@ export default function AmaniBackground({ settings = {}, className = '' }) {
   }, []);
 
   const bloom = (
-    <motion.div
-      className="absolute rounded-full"
-      style={{
-        left: `${cfg.lightX}%`,
-        top: `${cfg.lightY}%`,
-        width: 'min(52vw, 560px)',
-        height: 'min(52vw, 560px)',
-        transform: 'translate(-50%, -50%)',
-        background:
-          'radial-gradient(circle, rgba(234,246,255,0.85) 0%, rgba(34,184,207,0.20) 30%, rgba(124,58,237,0.12) 52%, rgba(7,9,15,0) 70%)',
-      }}
-      animate={
-        staticMode
-          ? undefined
-          : { opacity: [0.7 * cfg.intensity, 1 * cfg.intensity, 0.7 * cfg.intensity], scale: [1, 1.05, 1] }
-      }
-      transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-    />
+    /* Plain wrapper owns the centering translate — motion only animates
+       opacity/scale on the inner layer (never a transform conflict). */
+    <div
+      className="absolute"
+      style={{ left: `${cfg.lightX}%`, top: `${cfg.lightY}%`, transform: 'translate(-50%, -50%)' }}
+    >
+      <motion.div
+        className="rounded-full"
+        style={{
+          width: 'min(52vw, 560px)',
+          height: 'min(52vw, 560px)',
+          background:
+            'radial-gradient(circle, rgba(234,246,255,0.85) 0%, rgba(34,184,207,0.20) 30%, rgba(124,58,237,0.12) 52%, rgba(7,9,15,0) 70%)',
+        }}
+        animate={
+          staticMode
+            ? undefined
+            : { opacity: [0.7 * cfg.intensity, 1 * cfg.intensity, 0.7 * cfg.intensity], scale: [1, 1.05, 1] }
+        }
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+      />
+    </div>
   );
 
   /* --- Rim arcs (orb / dawn) --- */
