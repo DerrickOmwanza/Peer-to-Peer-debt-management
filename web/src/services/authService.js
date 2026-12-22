@@ -1,73 +1,85 @@
 /**
- * Auth service — MOCK LAYER (per spec).
+ * AMANI auth service — MOCK LAYER.
  *
- * Swap point: when the real Node/Express API is ready, replace the
- * bodies of login / sendCode / verifyCode with fetch() calls.
- * The UI never changes — only this file.
+ * Passwordless: phone / email / OAuth. No passwords anywhere.
  *
- * Mock behaviour:
- *  - login(email, password)          → resolves if format valid (700ms)
- *  - sendCode(email)                 → resolves (700ms)
- *  - verifyCode(code)                → '123456' succeeds, anything else rejects
+ * Swap point: replace the bodies of startPhone / startEmail / verifyCode /
+ * oauth with the real Node/Express endpoints. The UI never changes.
+ *
+ * Planned real endpoints (Step 3):
+ *   startPhone  → POST /auth/phone/start   { phone }
+ *   startEmail  → POST /auth/email/start   { email }
+ *   verifyCode  → POST /auth/verify        { identity, code } → { token, user }
+ *   oauth       → provider redirect flow
+ *
+ * Mock behaviour: 700ms latency; code "123456" verifies, anything else fails.
  */
 
-import { AUTH_RULES } from '../lib/constants';
+import { AUTH_RULES, TIMING } from '../lib/constants';
 
 const USE_MOCK = true;
-const MOCK_DELAY = 700;
 
-function delay(ms) {
+function delay(ms = TIMING.mockDelay) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Normalize a Kenyan phone number to +2547XXXXXXXX / +2541XXXXXXXX, or null. */
+export function normalizePhone(raw) {
+  const cleaned = String(raw).replace(/[\s\-()]/g, '');
+  const match = cleaned.match(AUTH_RULES.phonePattern);
+  return match ? `+254${match[1]}` : null;
 }
 
 export function validateEmail(email) {
   return AUTH_RULES.emailPattern.test(String(email).trim());
 }
 
-export function validatePassword(password) {
-  return String(password).length >= AUTH_RULES.passwordMinLength;
+/** Short, human display form: "+254 ••• ••• 678" / "j•••@gmail.com". */
+export function maskIdentity(identity, method) {
+  if (method === 'phone') {
+    const digits = String(identity).replace(/\D/g, '');
+    return `+254 ••• ••• ${digits.slice(-3)}`;
+  }
+  const [user, domain] = String(identity).split('@');
+  return `${user.slice(0, 1)}•••@${domain}`;
 }
 
-export async function login(email, password) {
-  if (!validateEmail(email)) {
-    throw new Error('Enter a valid email address.');
-  }
-  if (!validatePassword(password)) {
-    throw new Error(`Password must be at least ${AUTH_RULES.passwordMinLength} characters.`);
-  }
+/* ----------------------------------------------------------
+ * Flow methods
+ * ---------------------------------------------------------- */
 
+export async function startPhone(phone) {
+  const normalized = normalizePhone(phone);
+  if (!normalized) throw new Error('Enter a valid Kenyan phone number.');
   if (USE_MOCK) {
-    await delay(MOCK_DELAY);
-    return { email: String(email).trim(), nextStep: 'verify' };
+    await delay();
+    return { identity: normalized };
   }
-
-  // TODO (real API): POST {VITE_API_BASE_URL}/auth/login
-  throw new Error('Real API not wired yet.');
+  throw new Error('Real API not wired yet.'); // TODO Step 3
 }
 
-export async function sendCode(email) {
-  if (!validateEmail(email)) {
-    throw new Error('Enter a valid email address.');
-  }
-
+export async function startEmail(email) {
+  if (!validateEmail(email)) throw new Error('Enter a valid email address.');
   if (USE_MOCK) {
-    await delay(MOCK_DELAY);
-    return { sentTo: String(email).trim() };
+    await delay();
+    return { identity: String(email).trim() };
   }
-
-  // TODO (real API): POST /auth/send-code
-  throw new Error('Real API not wired yet.');
+  throw new Error('Real API not wired yet.'); // TODO Step 3
 }
 
 export async function verifyCode(code) {
   if (USE_MOCK) {
-    await delay(MOCK_DELAY);
-    if (code === AUTH_RULES.mockSuccessCode) {
-      return { verified: true };
-    }
-    throw new Error("That code isn't right.");
+    await delay();
+    if (String(code) === AUTH_RULES.mockSuccessCode) return { verified: true };
+    throw new Error('Wrong code. Try again.');
   }
+  throw new Error('Real API not wired yet.'); // TODO Step 3
+}
 
-  // TODO (real API): POST /auth/verify-code
-  throw new Error('Real API not wired yet.');
+export async function oauth(provider) {
+  if (USE_MOCK) {
+    await delay();
+    return { provider, verified: true };
+  }
+  throw new Error('Real OAuth not wired yet.'); // TODO Step 3
 }
