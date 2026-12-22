@@ -5,7 +5,7 @@
 
 import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
-import { SUMMIT_PATHS, SUMMIT_PARTS, SummitGradient } from '../brand/Logo';
+import { MARK_PATHS, MARK_PARTS, MarkGradient, MARK_STROKE } from '../brand/Logo';
 import { MOTION } from '../../lib/constants';
 
 export default function SuccessBadge({ size = 96 }) {
@@ -15,16 +15,20 @@ export default function SuccessBadge({ size = 96 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Verified">
       <defs>
-        <SummitGradient id={gid} />
+        <MarkGradient id={gid} />
       </defs>
 
       {/* Parts settle into the mark */}
-      {SUMMIT_PARTS.map((part, i) => (
+      {MARK_PARTS.map((part, i) => (
         <motion.path
           key={part}
-          d={SUMMIT_PATHS[part]}
-          fill={`url(#${gid})`}
-          style={{ transformBox: 'view-box', transformOrigin: '32px 32px' }}
+          d={MARK_PATHS[part]}
+          style={{
+            ...MARK_STROKE,
+            stroke: `url(#${gid})`,
+            transformBox: 'view-box',
+            transformOrigin: '32px 32px',
+          }}
           initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 1.14, y: -4 }}
           animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
           transition={{ ...MOTION.spring, delay: i * 0.06 }}

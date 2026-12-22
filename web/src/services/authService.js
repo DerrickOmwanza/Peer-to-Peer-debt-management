@@ -1,19 +1,25 @@
 /**
  * AMANI auth service — LIVE (Step 3).
- * Passwordless: phone / email / OAuth. No passwords anywhere.
  *
- *   startPhone  → POST /auth/phone/start  → SMS code (Africa's Talking)
- *   startEmail  → POST /auth/email/start  → email code (nodemailer)
- *   verifyCode  → POST /auth/verify       → { token, user } (sign-in OR sign-up)
- *   oauth       → STUB (providers arrive after the pilot)
- *   getSession  → GET  /auth/session      → { user | null } (splash skip)
+ * Login page: email + password → verified by a code sent to the linked mail.
+ * Phone icon: passwordless — code straight to the phone (M-PESA mental model).
+ * Sign-up page: name + email + phone + password → account → email code → in.
+ *
+ * Endpoints (all exist on the Node/Express backend):
+ *   POST /auth/login         { email, password }        → { user } (credentials check)
+ *   POST /auth/register      { phone_number, full_name, email, password }
+ *   POST /auth/phone/start   { phone }                  → SMS code
+ *   POST /auth/email/start   { email }                  → email code
+ *   POST /auth/verify        { identity, method, code } → { token, user }
+ *   GET  /auth/session                                  → { user | null }
  *
  * Session persistence: 'amani.token' + 'amani.user' in localStorage
- * (try/catch-guarded — private mode and Capacitor WebViews can restrict it).
+ * (try/catch-guarded). The token is only stored AFTER the code verifies —
+ * the password alone never creates a session.
  *
  * Pilot note: with AUTH_DEV_EXPOSE_CODE=true the start responses include a
- * devCode so the flow is testable without SMS/email credentials. Remove the
- * flag before real users.
+ * devCode (shown as a small chip) so the flow is testable without
+ * SMS/email credentials. Remove the flag before real users.
  */
 
 import api from './api';
@@ -62,8 +68,52 @@ export function clearStoredSession() {
   }
 }
 
+function friendlyError(err, fallback) {
+  const status = err.response?.status;
+  if (status === 401) return 'Invalid email or password.';
+  return err.response?.data?.error || fallback;
+}
+
 /* ----------------------------------------------------------
- * Flow methods
+ * Credentials (login + sign-up)
+ * ---------------------------------------------------------- */
+
+/** Prove the email+password pair. Does NOT create a session — the
+    email code does that (the OTP is the authorization step). */
+export async function loginWithPassword(email, password) {
+  try {
+    const { data } = await api.post('/auth/login', { email: email.trim(), password });
+    return data.user;
+  } catch (err) {
+    throw new Error(friendlyError(err, 'Could not sign you in.'));
+  }
+}
+
+/** Create the account. Does NOT create a session — the email code does. */
+export async function registerUser({ full_name, phone, email, password }) {
+  const phoneNormalized = normalizePhone(phone);
+  if (!phoneNormalized) throw new Error('Enter a valid Kenyan phone number.');
+  if (!validateEmail(email)) throw new Error('Enter a valid email address.');
+  if (String(password).length < 8) throw new Error('Password must be at least 8 characters.');
+
+  try {
+    const { data } = await api.post('/auth/register', {
+      phone_number: phoneNormalized,
+      full_name: full_name.trim(),
+      email: email.trim(),
+      password,
+    });
+    return data.user;
+  } catch (err) {
+    if (err.response?.status === 400 && /exists/i.test(err.response?.data?.error || '')) {
+      throw new Error('An account with that email or phone already exists. Sign in instead.');
+    }
+    throw new Error(friendlyError(err, 'Could not create your account.'));
+  }
+}
+
+/* ----------------------------------------------------------
+ * Code steps (shared by every flow)
  * ---------------------------------------------------------- */
 
 export async function startPhone(phone) {
@@ -76,8 +126,14 @@ export async function startPhone(phone) {
 export async function startEmail(email) {
   if (!validateEmail(email)) throw new Error('Enter a valid email address.');
   const identity = String(email).trim();
-  const { data } = await api.post('/auth/email/start', { email: identity });
-  return { identity, devCode: data.devCode };
+  try {
+    const { data } = await api.post('/auth/email/start', { email: identity });
+    return { identity, devCode: data.devCode };
+  } catch (err) {
+    // Resend cooldown (429): the previous code is still valid — continue quietly.
+    if (err.response?.status === 429) return { identity, devCode: null, cooldown: true };
+    throw new Error(err.response?.data?.error || 'Could not send the code.');
+  }
 }
 
 export async function verifyCode(identity, method, code) {

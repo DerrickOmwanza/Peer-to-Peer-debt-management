@@ -217,13 +217,14 @@ router.get('/session', async (req, res) => {
   }
 });
 
-// Normalize phone number format
+// Normalize phone number format — stored WITH the + prefix so the
+// passwordless OTP flow (which keys users by +254XXXXXXXXX) matches.
 function normalizePhoneNumber(phone) {
   if (!phone) return phone;
-  
+
   // Remove spaces and special characters except digits
   let normalized = phone.replace(/\D/g, '');
-  
+
   // If starts with 0, replace with 254
   if (normalized.startsWith('0')) {
     normalized = '254' + normalized.substring(1);
@@ -232,8 +233,8 @@ function normalizePhoneNumber(phone) {
   else if (!normalized.startsWith('254')) {
     normalized = '254' + normalized;
   }
-  
-  return normalized;
+
+  return '+' + normalized;
 }
 
 // Register
@@ -294,7 +295,13 @@ router.post('/login', async (req, res) => {
     if (user.rows.length === 0) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
-    
+
+    // Passwordless accounts (created via phone/email OTP) have no password —
+    // they sign in through the code flow instead.
+    if (!user.rows[0].password_hash) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
     const validPassword = await bcrypt.compare(password, user.rows[0].password_hash);
     
     if (!validPassword) {

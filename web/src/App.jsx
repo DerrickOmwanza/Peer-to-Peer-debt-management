@@ -1,43 +1,41 @@
 /**
  * AMANI — auth state machine.
- * login → input → code → checking → success | (error → code)
- * (splash slots in front of login in Step 2c)
- *
- * The chosen method + identity flow through as state; authService
- * (mock today, real API in Step 3) does the work.
+ * splash → login(email+password) → code → checking → success | (error → code)
+ * signup → (register) → code → checking → success
+ * phone icon → input(phone) → code → checking → success
+ * A verified session skips straight to home.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import AuthLayout from './components/auth/AuthLayout';
-import LoginScreen from './screens/auth/LoginScreen';
 import SplashScreen from './screens/auth/SplashScreen';
+import LoginScreen from './screens/auth/LoginScreen';
+import SignupScreen from './screens/auth/SignupScreen';
 import InputScreen from './screens/auth/InputScreen';
 import CodeScreen from './screens/auth/CodeScreen';
 import CheckingScreen from './screens/auth/CheckingScreen';
 import SuccessScreen from './screens/auth/SuccessScreen';
 import HomeScreen from './screens/HomeScreen';
-import { getSession, oauth, verifyCode } from './services/authService';
-import { LAST_USED_KEY, MOTION } from './lib/constants';
+import {
+  getSession,
+  oauth,
+  startEmail,
+  startPhone,
+  verifyCode,
+} from './services/authService';
+import { MOTION } from './lib/constants';
 import { markSplashShown, shouldShowSplash } from './lib/splash';
-
-function rememberLastUsed(method) {
-  try {
-    localStorage.setItem(LAST_USED_KEY, method);
-  } catch {
-    /* private mode — the badge simply won't persist */
-  }
-}
 
 export default function App() {
   const [step, setStep] = useState(() => (shouldShowSplash() ? 'splash' : 'login'));
-  const [method, setMethod] = useState(null);
+  const [method, setMethod] = useState(null); // 'email' | 'phone' — for the code step
   const [identity, setIdentity] = useState('');
   const [errorCount, setErrorCount] = useState(0);
   const [devCode, setDevCode] = useState(null);
 
   /* Auth session check runs in parallel with the splash —
-     a valid session skips straight to home (wired for real in Step 3). */
+     a valid session skips straight to home. */
   useEffect(() => {
     let alive = true;
     getSession().then((session) => {
@@ -56,14 +54,7 @@ export default function App() {
     setStep((s) => (s === 'splash' ? 'login' : s));
   }, []);
 
-  /* login → input */
-  const chooseMethod = (m) => {
-    rememberLastUsed(m);
-    setMethod(m);
-    setStep('input');
-  };
-
-  /* OAuth goes straight to checking → success (no code step) */
+  /* OAuth stub — straight to checking → success (providers arrive post-pilot) */
   const handleOAuth = useCallback(async (provider) => {
     setStep('checking');
     try {
@@ -74,12 +65,39 @@ export default function App() {
     }
   }, []);
 
-  /* input → code (devCode appears only in pilot mode, from the API) */
-  const handleIdentitySubmit = (value, pilotCode) => {
-    setIdentity(value);
-    setDevCode(pilotCode || null);
+  /* login: credentials proven → email code is the authorization step.
+     A 429 (resend cooldown) is fine — the previous code is still valid. */
+  const handleLogin = useCallback(async (email, pilotCodeHint) => {
+    setIdentity(email);
+    setMethod('email');
+    try {
+      const { devCode } = await startEmail(email);
+      setDevCode(devCode ?? pilotCodeHint ?? null);
+    } catch {
+      setDevCode(pilotCodeHint ?? null);
+    }
     setStep('code');
-  };
+  }, []);
+
+  /* signup: account created → email code */
+  const handleRegistered = useCallback(async (email, pilotCode) => {
+    setIdentity(email);
+    setMethod('email');
+    setDevCode(pilotCode ?? null);
+    setStep('code');
+  }, []);
+
+  /* phone icon: passwordless — code straight to the phone */
+  const handlePhone = useCallback(() => {
+    setMethod('phone');
+    setStep('input');
+  }, []);
+
+  const handlePhoneSubmitted = useCallback((phone, pilotCode) => {
+    setIdentity(phone);
+    setDevCode(pilotCode ?? null);
+    setStep('code');
+  }, []);
 
   /* code → checking → success | error (shake + clear on code) */
   const handleVerify = useCallback(
@@ -101,11 +119,19 @@ export default function App() {
       case 'splash':
         return <SplashScreen key="splash" onFinish={finishSplash} />;
       case 'login':
-        return <LoginScreen key="login" onMethod={chooseMethod} onOAuth={handleOAuth} />;
-      case 'input':
         return (
-          <InputScreen key="input" method={method} onBack={() => setStep('login')} onSubmit={handleIdentitySubmit} />
+          <LoginScreen
+            key="login"
+            onLogin={handleLogin}
+            onOAuth={handleOAuth}
+            onPhone={handlePhone}
+            onSignup={() => setStep('signup')}
+          />
         );
+      case 'signup':
+        return <SignupScreen key="signup" onBack={() => setStep('login')} onRegistered={handleRegistered} />;
+      case 'input':
+        return <InputScreen key="input" method={method} onBack={() => setStep('login')} onSubmit={handlePhoneSubmitted} />;
       case 'code':
         return (
           <CodeScreen
@@ -114,7 +140,7 @@ export default function App() {
             identity={identity}
             errorCount={errorCount}
             devCode={devCode}
-            onBack={() => setStep('input')}
+            onBack={() => setStep(method === 'phone' ? 'input' : 'login')}
             onVerify={handleVerify}
           />
         );
@@ -125,7 +151,7 @@ export default function App() {
       case 'home':
         return <HomeScreen key="home" />;
       default:
-        return <LoginScreen key="login" onMethod={chooseMethod} onOAuth={handleOAuth} />;
+        return <LoginScreen key="login" onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} />;
     }
   };
 

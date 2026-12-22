@@ -1,33 +1,30 @@
 /**
- * <Logo/> — the Amani mark ("Summit": the mirrored-halves A).
+ * <Logo/> — the Amani mark ("Summit" v2: elegant monoline arch).
  *
- * Single swappable component. The three parts (left half, right half,
- * crossbar) are separate paths so they can be animated individually
- * (splash assembly, loader breathing, success settle).
+ * A drawn "A": two gently curved legs meeting in a soft arch, a floating
+ * crossbar, round caps. It suggests the letter without typing it.
+ * Stroke-based (monoline) so it stays elegant at every size, and every
+ * part is a separate path for animation (splash draw-in, loader, success).
  *
  * Variants:
- *   'gradient' — indigo→violet→cyan mark (used on white/light surfaces)
- *   'white'    — white mark (used on the gradient brand area)
+ *   'gradient' — indigo→violet→cyan stroke (light surfaces)
+ *   'white'    — white stroke (on the dusk scene / brand areas)
  *   'appIcon'  — white mark inside a rounded-square gradient tile (PWA/Capacitor)
- *   'lockup'   — mark + "Amani" wordmark (Sora 600)
- *
- * The path geometry lives in SUMMIT_PATHS so Loader / SuccessBadge / Splash
- * can animate the exact same shapes without duplicating coordinates.
+ *   'brandRow' — mark + "MANI" wordmark (the mark IS the A — it completes the word)
  */
 
 import { useId } from 'react';
-import { BRAND } from '../../lib/constants';
 
-export const SUMMIT_PATHS = {
-  left: 'M9 52 L26.5 10 L33 10 L15.5 52 Z',
-  right: 'M57 52 L39.5 10 L33 10 L50.5 52 Z',
-  bar: 'M21.8 35 L43 35 L44.3 41 L20.5 41 Z',
+export const MARK_PATHS = {
+  left: 'M13.5 52 C18 38 24.5 20 32.5 11.5',
+  right: 'M50.5 52 C46 38 39.5 20 31.5 11.5',
+  bar: 'M20.5 40 L43.5 40',
 };
 
-export const SUMMIT_PARTS = ['left', 'right', 'bar'];
+export const MARK_PARTS = ['left', 'right', 'bar'];
 
 /** Shared userSpaceOnUse gradient — one continuous sweep across all parts. */
-export function SummitGradient({ id }) {
+export function MarkGradient({ id }) {
   return (
     <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="54" y2="58">
       <stop offset="0" stopColor="#4F46E5" />
@@ -37,17 +34,26 @@ export function SummitGradient({ id }) {
   );
 }
 
-export default function Logo({ variant = 'gradient', size = 40, wordmark = false, className = '' }) {
+/** Stroke styling shared by every renderer of the mark. */
+export const MARK_STROKE = {
+  fill: 'none',
+  strokeWidth: 6,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+};
+
+export default function Logo({ variant = 'gradient', size = 34, className = '' }) {
   const gid = `amani-grad-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const isWhite = variant === 'white' || variant === 'appIcon';
+  const color = isWhite ? '#ffffff' : `url(#${gid})`;
 
   const mark = (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <SummitGradient id={gid} />
+        <MarkGradient id={gid} />
       </defs>
-      {SUMMIT_PARTS.map((part) => (
-        <path key={part} d={SUMMIT_PATHS[part]} fill={isWhite ? '#ffffff' : `url(#${gid})`} />
+      {MARK_PARTS.map((part) => (
+        <path key={part} d={MARK_PATHS[part]} style={{ ...MARK_STROKE, stroke: color }} />
       ))}
     </svg>
   );
@@ -63,27 +69,28 @@ export default function Logo({ variant = 'gradient', size = 40, wordmark = false
         }}
       >
         <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 64 64" aria-hidden="true">
-          {SUMMIT_PARTS.map((part) => (
-            <path key={part} d={SUMMIT_PATHS[part]} fill="#ffffff" />
+          {MARK_PARTS.map((part) => (
+            <path key={part} d={MARK_PATHS[part]} style={{ ...MARK_STROKE, stroke: '#ffffff' }} />
           ))}
         </svg>
       </div>
     );
   }
 
-  if (variant === 'lockup' || wordmark) {
+  if (variant === 'brandRow') {
     return (
-      <div className={`flex items-center gap-3 ${className}`}>
+      <div className={`flex items-center gap-2 ${className}`}>
         {mark}
         <span
-          className="font-semibold tracking-tight"
+          className="font-semibold"
           style={{
-            fontSize: size * 0.66,
-            color: isWhite ? '#ffffff' : 'var(--color-panel-ink)',
+            fontSize: size * 0.55,
+            letterSpacing: '0.14em',
+            color: '#ffffff',
             lineHeight: 1,
           }}
         >
-          {BRAND.name}
+          MANI
         </span>
       </div>
     );

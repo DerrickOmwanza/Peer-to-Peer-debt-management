@@ -6,7 +6,7 @@
 
 import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
-import { SUMMIT_PATHS, SUMMIT_PARTS, SummitGradient } from '../brand/Logo';
+import { MARK_PATHS, MARK_PARTS, MarkGradient, MARK_STROKE } from '../brand/Logo';
 
 export default function Loader({ size = 88 }) {
   const reduce = useReducedMotion();
@@ -15,14 +15,18 @@ export default function Loader({ size = 88 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" role="status" aria-label="Checking your code">
       <defs>
-        <SummitGradient id={gid} />
+        <MarkGradient id={gid} />
       </defs>
-      {SUMMIT_PARTS.map((part, i) => (
+      {MARK_PARTS.map((part, i) => (
         <motion.path
           key={part}
-          d={SUMMIT_PATHS[part]}
-          fill={`url(#${gid})`}
-          style={{ transformBox: 'view-box', transformOrigin: '32px 32px' }}
+          d={MARK_PATHS[part]}
+          style={{
+            ...MARK_STROKE,
+            stroke: `url(#${gid})`,
+            transformBox: 'view-box',
+            transformOrigin: '32px 32px',
+          }}
           animate={
             reduce
               ? { opacity: [0.55, 1, 0.55] }

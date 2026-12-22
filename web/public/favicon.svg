@@ -7,9 +7,9 @@
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="14" fill="url(#g)"/>
-  <g transform="translate(32 32) scale(0.72) translate(-33 -31.4)">
-    <path d="M9 52 L26.5 10 L33 10 L15.5 52 Z" fill="#ffffff"/>
-    <path d="M57 52 L39.5 10 L33 10 L50.5 52 Z" fill="#ffffff"/>
-    <path d="M21.8 35 L43 35 L44.3 41 L20.5 41 Z" fill="#ffffff"/>
+  <g transform="translate(32 32) scale(0.72) translate(-32 -32)">
+    <path d="M13.5 52 C18 38 24.5 20 32.5 11.5" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M50.5 52 C46 38 39.5 20 31.5 11.5" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20.5 40 L43.5 40" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
   </g>
 </svg>
