@@ -34,6 +34,7 @@ export default function App() {
   const [method, setMethod] = useState(null);
   const [identity, setIdentity] = useState('');
   const [errorCount, setErrorCount] = useState(0);
+  const [devCode, setDevCode] = useState(null);
 
   /* Auth session check runs in parallel with the splash —
      a valid session skips straight to home (wired for real in Step 3). */
@@ -73,23 +74,27 @@ export default function App() {
     }
   }, []);
 
-  /* input → code */
-  const handleIdentitySubmit = (value) => {
+  /* input → code (devCode appears only in pilot mode, from the API) */
+  const handleIdentitySubmit = (value, pilotCode) => {
     setIdentity(value);
+    setDevCode(pilotCode || null);
     setStep('code');
   };
 
   /* code → checking → success | error (shake + clear on code) */
-  const handleVerify = useCallback(async (code) => {
-    setStep('checking');
-    try {
-      await verifyCode(code);
-      setStep('success');
-    } catch {
-      setErrorCount((c) => c + 1);
-      setStep('code');
-    }
-  }, []);
+  const handleVerify = useCallback(
+    async (code) => {
+      setStep('checking');
+      try {
+        await verifyCode(identity, method, code);
+        setStep('success');
+      } catch {
+        setErrorCount((c) => c + 1);
+        setStep('code');
+      }
+    },
+    [identity, method]
+  );
 
   const renderStep = () => {
     switch (step) {
@@ -108,6 +113,7 @@ export default function App() {
             method={method}
             identity={identity}
             errorCount={errorCount}
+            devCode={devCode}
             onBack={() => setStep('input')}
             onVerify={handleVerify}
           />

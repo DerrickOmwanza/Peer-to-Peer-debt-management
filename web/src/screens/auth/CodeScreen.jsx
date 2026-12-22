@@ -15,7 +15,7 @@ import { AUTH_RULES, TIMING } from '../../lib/constants';
 
 const SHAKE = { x: [0, -8, 8, -6, 6, -3, 3, 0] };
 
-export default function CodeScreen({ method, identity, errorCount = 0, onBack, onVerify }) {
+export default function CodeScreen({ method, identity, errorCount = 0, devCode = null, onBack, onVerify }) {
   const reduce = useReducedMotion();
   const controls = useAnimationControls();
   const [code, setCode] = useState('');
@@ -75,6 +75,13 @@ export default function CodeScreen({ method, identity, errorCount = 0, onBack, o
       <p className="mb-6 text-[14px] text-panel-muted" aria-live="polite">
         Code sent to <span className="font-medium text-panel-ink">{maskIdentity(identity, method)}</span>
       </p>
+
+      {/* PILOT MODE ONLY — appears when AUTH_DEV_EXPOSE_CODE=true on the API */}
+      {devCode && (
+        <p className="mb-5 rounded-xl border border-panel-line bg-panel-chip px-4 py-2.5 text-[13px] text-panel-muted">
+          Pilot mode — your code: <span className="font-semibold text-panel-ink">{devCode}</span>
+        </p>
+      )}
 
       <motion.div animate={controls}>
         <OtpInput value={code} onChange={setCode} length={AUTH_RULES.otpLength} autoFocus />

@@ -23,20 +23,23 @@ export default function InputScreen({ method, onBack, onSubmit }) {
     setError('');
 
     let identity = null;
+    let pilotCode = null;
     setLoading(true);
     try {
       if (isPhone) {
         identity = normalizePhone(value);
         if (!identity) throw new Error('Enter a valid Kenyan phone number.');
-        await startPhone(identity);
+        const res = await startPhone(identity);
+        pilotCode = res.devCode;
       } else {
         if (!validateEmail(value)) throw new Error('Enter a valid email address.');
         identity = value.trim();
-        await startEmail(identity);
+        const res = await startEmail(identity);
+        pilotCode = res.devCode;
       }
-      onSubmit(identity);
+      onSubmit(identity, pilotCode);
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.error || err.message);
     } finally {
       setLoading(false);
     }

@@ -30,6 +30,7 @@ const keys = [
   'GROQ_API_KEY', 'GROQ_MODEL',
   'EMAIL_SERVICE', 'EMAIL_USER', 'EMAIL_PASSWORD',
   'TRANSACTION_THRESHOLD',
+  'AUTH_DEV_EXPOSE_CODE',
 ];
 
 function run(args, input) {

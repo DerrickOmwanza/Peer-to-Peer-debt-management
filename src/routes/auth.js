@@ -2,8 +2,220 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
+const { deliverCode } = require('../services/otpDelivery');
+
+/* ============================================================
+   PASSWORDLESS AUTH (Amani)
+   One flow: verify a code → sign in if the user exists,
+   create the account if they don't.
+   ============================================================ */
+
+const OTP_TTL_MINUTES = 10;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_RESEND_COOLDOWN_S = 40;
+const OTP_DAILY_LIMIT = 10;
+
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+
+function otpTokenFor(user) {
+  return jwt.sign(
+    { id: user.id, email: user.email },
+    process.env.JWT_SECRET || 'secret',
+    { expiresIn: '24h' }
+  );
+}
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    phone_number: user.phone_number,
+    full_name: user.full_name,
+    email: user.email,
+    wallet_balance: user.wallet_balance,
+  };
+}
+
+/** Shared body validation for /phone/start and /email/start. */
+async function startOtp(method, identity) {
+  if (!identity) return { status: 400, body: { error: 'Missing identity' } };
+
+  // Daily cap per identity
+  const daily = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM verification_codes
+     WHERE identity = $1 AND method = $2 AND created_at > NOW() - INTERVAL '24 hours'`,
+    [identity, method]
+  );
+  if (daily.rows[0].n >= OTP_DAILY_LIMIT) {
+    return { status: 429, body: { error: 'Too many codes requested today. Try again tomorrow.' } };
+  }
+
+  // Resend cooldown
+  const recent = await pool.query(
+    `SELECT created_at FROM verification_codes
+     WHERE identity = $1 AND method = $2 AND consumed_at IS NULL
+       AND created_at > NOW() - INTERVAL '40 seconds'
+     ORDER BY created_at DESC LIMIT 1`,
+    [identity, method]
+  );
+  if (recent.rows.length > 0) {
+    return { status: 429, body: { error: 'Wait a moment before requesting a new code.' } };
+  }
+
+  const code = String(crypto.randomInt(100000, 999999));
+  await pool.query(
+    `INSERT INTO verification_codes (identity, method, code_hash, expires_at)
+     VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes')`,
+    [identity, method, sha256(code)]
+  );
+
+  const delivery = await deliverCode(method, identity, code);
+  return { status: 200, body: { sent: true, method, identity, devCode: delivery.devCode } };
+}
+
+/** POST /auth/phone/start — send an SMS code (Africa's Talking when configured). */
+router.post('/phone/start', async (req, res) => {
+  try {
+    const { phone } = req.body;
+    let identity = null;
+    if (phone) {
+      const normalized = String(phone).replace(/\D/g, '');
+      identity = normalized.startsWith('0')
+        ? `+254${normalized.substring(1)}`
+        : normalized.startsWith('254')
+          ? `+${normalized}`
+          : `+${normalized}`;
+      if (!/^\+254[17]\d{8}$/.test(identity)) identity = null;
+    }
+    if (!identity) return res.status(400).json({ error: 'Enter a valid Kenyan phone number.' });
+
+    const result = await startOtp('phone', identity);
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('[auth/phone/start]', err);
+    res.status(500).json({ error: 'Could not send code' });
+  }
+});
+
+/** POST /auth/email/start — send an email code (nodemailer when configured). */
+router.post('/email/start', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: 'Missing email' });
+    const result = await startOtp('email', String(email).trim().toLowerCase());
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('[auth/email/start]', err);
+    res.status(500).json({ error: 'Could not send code' });
+  }
+});
+
+/**
+ * POST /auth/verify — { identity, method, code }
+ * Verifies the code, signs in an existing user OR creates the account.
+ * Returns the same { token, user } shape as /login.
+ */
+router.post('/verify', async (req, res) => {
+  try {
+    const { identity, method, code } = req.body;
+    if (!identity || !method || !code) {
+      return res.status(400).json({ error: 'Missing identity, method or code' });
+    }
+
+    const normalizedIdentity =
+      method === 'phone' ? `+${String(identity).replace(/\D/g, '')}` : String(identity).trim().toLowerCase();
+
+    // Latest unconsumed, unexpired code for this identity
+    const codeRow = (
+      await pool.query(
+        `SELECT * FROM verification_codes
+         WHERE identity = $1 AND method = $2 AND consumed_at IS NULL AND expires_at > NOW()
+         ORDER BY created_at DESC LIMIT 1`,
+        [normalizedIdentity, method]
+      )
+    ).rows[0];
+
+    if (!codeRow) {
+      return res.status(400).json({ error: 'Code expired. Request a new one.' });
+    }
+
+    if (codeRow.attempts >= OTP_MAX_ATTEMPTS) {
+      await pool.query('UPDATE verification_codes SET consumed_at = NOW() WHERE id = $1', [codeRow.id]);
+      return res.status(429).json({ error: 'Too many attempts. Request a new code.' });
+    }
+
+    if (sha256(code) !== codeRow.code_hash) {
+      await pool.query('UPDATE verification_codes SET attempts = attempts + 1 WHERE id = $1', [codeRow.id]);
+      return res.status(401).json({ error: 'Wrong code. Try again.' });
+    }
+
+    // Success — consume the code
+    await pool.query('UPDATE verification_codes SET consumed_at = NOW() WHERE id = $1', [codeRow.id]);
+
+    // Sign in if the user exists, create the account if they don't
+    let user =
+      method === 'phone'
+        ? (await pool.query('SELECT * FROM users WHERE phone_number = $1', [normalizedIdentity])).rows[0]
+        : (await pool.query('SELECT * FROM users WHERE LOWER(email) = $1', [normalizedIdentity])).rows[0];
+
+    if (!user) {
+      if (method === 'phone') {
+        const placeholderEmail = `${normalizedIdentity.replace('+', '')}@phone.amani`;
+        const name = `Amani ${normalizedIdentity.slice(-4)}`;
+        user = (
+          await pool.query(
+            `INSERT INTO users (id, phone_number, full_name, email, wallet_balance)
+             VALUES ($1, $2, $3, $4, 0) RETURNING *`,
+            [uuidv4(), normalizedIdentity, name, placeholderEmail]
+          )
+        ).rows[0];
+      } else {
+        const local = normalizedIdentity.split('@')[0].replace(/[._-]+/g, ' ').trim();
+        const name = local
+          ? local.replace(/\b\w/g, (c) => c.toUpperCase())
+          : `Amani User`;
+        user = (
+          await pool.query(
+            `INSERT INTO users (id, full_name, email, wallet_balance)
+             VALUES ($1, $2, $3, 0) RETURNING *`,
+            [uuidv4(), name, normalizedIdentity]
+          )
+        ).rows[0];
+      }
+    }
+
+    res.json({
+      message: 'Verified',
+      token: otpTokenFor(user),
+      user: publicUser(user),
+    });
+  } catch (err) {
+    console.error('[auth/verify]', err);
+    res.status(500).json({ error: 'Verification failed' });
+  }
+});
+
+/**
+ * GET /auth/session — optional-token session probe for the splash.
+ * Always 200: { user } when the token is valid, { user: null } otherwise.
+ */
+router.get('/session', async (req, res) => {
+  try {
+    const header = req.headers['authorization'] || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : header;
+    if (!token) return res.json({ user: null });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret');
+    const user = (await pool.query('SELECT * FROM users WHERE id = $1', [decoded.id])).rows[0];
+    if (!user) return res.json({ user: null });
+
+    res.json({ user: publicUser(user) });
+  } catch {
+    res.json({ user: null });
+  }
+});
 
 // Normalize phone number format
 function normalizePhoneNumber(phone) {

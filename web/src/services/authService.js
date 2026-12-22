@@ -1,27 +1,26 @@
 /**
- * AMANI auth service — MOCK LAYER.
- *
+ * AMANI auth service — LIVE (Step 3).
  * Passwordless: phone / email / OAuth. No passwords anywhere.
  *
- * Swap point: replace the bodies of startPhone / startEmail / verifyCode /
- * oauth with the real Node/Express endpoints. The UI never changes.
+ *   startPhone  → POST /auth/phone/start  → SMS code (Africa's Talking)
+ *   startEmail  → POST /auth/email/start  → email code (nodemailer)
+ *   verifyCode  → POST /auth/verify       → { token, user } (sign-in OR sign-up)
+ *   oauth       → STUB (providers arrive after the pilot)
+ *   getSession  → GET  /auth/session      → { user | null } (splash skip)
  *
- * Planned real endpoints (Step 3):
- *   startPhone  → POST /auth/phone/start   { phone }
- *   startEmail  → POST /auth/email/start   { email }
- *   verifyCode  → POST /auth/verify        { identity, code } → { token, user }
- *   oauth       → provider redirect flow
+ * Session persistence: 'amani.token' + 'amani.user' in localStorage
+ * (try/catch-guarded — private mode and Capacitor WebViews can restrict it).
  *
- * Mock behaviour: 700ms latency; code "123456" verifies, anything else fails.
+ * Pilot note: with AUTH_DEV_EXPOSE_CODE=true the start responses include a
+ * devCode so the flow is testable without SMS/email credentials. Remove the
+ * flag before real users.
  */
 
-import { AUTH_RULES, TIMING } from '../lib/constants';
+import api from './api';
+import { AUTH_RULES } from '../lib/constants';
 
-const USE_MOCK = true;
-
-function delay(ms = TIMING.mockDelay) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const TOKEN_KEY = 'amani.token';
+const USER_KEY = 'amani.user';
 
 /** Normalize a Kenyan phone number to +2547XXXXXXXX / +2541XXXXXXXX, or null. */
 export function normalizePhone(raw) {
@@ -44,6 +43,25 @@ export function maskIdentity(identity, method) {
   return `${user.slice(0, 1)}•••@${domain}`;
 }
 
+export function getStoredSession() {
+  try {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const user = localStorage.getItem(USER_KEY);
+    return token && user ? { token, user: JSON.parse(user) } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearStoredSession() {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 /* ----------------------------------------------------------
  * Flow methods
  * ---------------------------------------------------------- */
@@ -51,48 +69,43 @@ export function maskIdentity(identity, method) {
 export async function startPhone(phone) {
   const normalized = normalizePhone(phone);
   if (!normalized) throw new Error('Enter a valid Kenyan phone number.');
-  if (USE_MOCK) {
-    await delay();
-    return { identity: normalized };
-  }
-  throw new Error('Real API not wired yet.'); // TODO Step 3
+  const { data } = await api.post('/auth/phone/start', { phone: normalized });
+  return { identity: normalized, devCode: data.devCode };
 }
 
 export async function startEmail(email) {
   if (!validateEmail(email)) throw new Error('Enter a valid email address.');
-  if (USE_MOCK) {
-    await delay();
-    return { identity: String(email).trim() };
-  }
-  throw new Error('Real API not wired yet.'); // TODO Step 3
+  const identity = String(email).trim();
+  const { data } = await api.post('/auth/email/start', { email: identity });
+  return { identity, devCode: data.devCode };
 }
 
-export async function verifyCode(code) {
-  if (USE_MOCK) {
-    await delay();
-    if (String(code) === AUTH_RULES.mockSuccessCode) return { verified: true };
-    throw new Error('Wrong code. Try again.');
+export async function verifyCode(identity, method, code) {
+  const { data } = await api.post('/auth/verify', { identity, method, code });
+  try {
+    localStorage.setItem(TOKEN_KEY, data.token);
+    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  } catch {
+    /* storage unavailable — session lives for the tab only */
   }
-  throw new Error('Real API not wired yet.'); // TODO Step 3
+  return { verified: true, user: data.user };
 }
 
 export async function oauth(provider) {
-  if (USE_MOCK) {
-    await delay();
-    return { provider, verified: true };
-  }
-  throw new Error('Real OAuth not wired yet.'); // TODO Step 3
+  // STUB — real Google/Apple OAuth arrives after the pilot
+  // (Google: free consent screen; Apple: requires a paid developer account).
+  await new Promise((r) => setTimeout(r, 700));
+  return { provider, verified: true };
 }
 
-/**
- * Session check — runs in parallel with the splash.
- * Resolves { user } when a valid session exists, null when signed out.
- * The splash skips straight to home when this resolves with a user.
- */
+/** Splash parallel check — resolves { user } | null. Always resolves. */
 export async function getSession() {
-  if (USE_MOCK) {
-    await delay(150);
-    return null; // no persistent session yet — Step 3 wires the JWT
+  const stored = getStoredSession();
+  if (!stored) return null;
+  try {
+    const { data } = await api.get('/auth/session');
+    return data.user ? { user: data.user } : null;
+  } catch {
+    return null;
   }
-  throw new Error('Real API not wired yet.'); // TODO Step 3
 }
