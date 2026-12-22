@@ -1,28 +1,29 @@
 /**
- * Screen: SPLASH (under 2.4s, once per session on web / every cold start standalone)
+ * Screen: SPLASH — "First Light" (under 2.4s, once per session on web /
+ * every cold start standalone). Renders as an OVERLAY on top of the login
+ * so its ending melts into the real page with no layout jump.
  *
- *  0–300ms     dusk field fades in
- *  300–1100ms  the Summit draws itself — left leg, right leg (pathLength),
- *              then the floating crossbar; the mark settles with a slight scale
- *  1000–1500ms "MANI" rises in (the mark completes the word)
- *  1400–2200ms the sea's surface bands sweep in diagonally and settle into
- *              the position the login scene occupies — the overlay fades,
- *              revealing the real OceanDusk scene beneath
+ *  0–300ms     black → ink base
+ *  300–1000ms  the bloom ignites at the top; the rim arc draws itself
+ *              (stroke-dashoffset)
+ *  900–1500ms  the logo mark assembles just below the arc; the wordmark
+ *              "MANI" rises in
+ *  1500–2200ms the lockup settles into its login position (top-left) as the
+ *              overlay fades — login's own brand row is already beneath it
+ *  2200ms      the login buttons stagger in (LoginScreen entranceDelay)
  *
- *  Tap anywhere to skip. Reduced motion: a simple 300ms crossfade.
+ *  Tap anywhere to skip. Reduced motion: a 300ms crossfade.
  */
 
 import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
 import { MARK_PATHS, MARK_PARTS, MarkGradient, MARK_STROKE } from '../../components/brand/Logo';
-import { WAVE_LAYERS } from '../../components/brand/OceanDusk';
 import { BRAND, SPLASH } from '../../lib/constants';
 
 export default function SplashScreen({ onFinish }) {
   const reduce = useReducedMotion();
   const gid = `amani-splash-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const wgid = `${gid}-wave`;
 
   // Auto-finish at the end of the choreography
   useEffect(() => {
@@ -30,13 +31,14 @@ export default function SplashScreen({ onFinish }) {
     return () => clearTimeout(t);
   }, [onFinish]);
 
-  /* Reduced motion — simple 300ms crossfade of a static brand card */
+  /* Reduced motion — 300ms crossfade of a static brand card */
   if (reduce) {
     return (
       <motion.div
         className="fixed inset-0 z-50 flex items-center justify-center bg-ink"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
         transition={{ duration: 0.3 }}
         onClick={onFinish}
       >
@@ -46,11 +48,7 @@ export default function SplashScreen({ onFinish }) {
               <MarkGradient id={gid} />
             </defs>
             {MARK_PARTS.map((part) => (
-              <path
-                key={part}
-                d={MARK_PATHS[part]}
-                style={{ ...MARK_STROKE, stroke: `url(#${gid})` }}
-              />
+              <path key={part} d={MARK_PATHS[part]} style={{ ...MARK_STROKE, stroke: `url(#${gid})` }} />
             ))}
           </svg>
           <span className="text-2xl font-semibold tracking-[0.14em] text-white">MANI</span>
@@ -59,101 +57,119 @@ export default function SplashScreen({ onFinish }) {
     );
   }
 
+  /* Settle target: the login brand row (top-left corner) */
+  const dx = 37 - window.innerWidth / 2;
+  const dy = 37 - window.innerHeight * 0.055;
+
   return (
     <motion.div
       className="fixed inset-0 z-50 cursor-pointer bg-ink"
       onClick={onFinish}
       aria-hidden="true"
+      initial={{ opacity: 1 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.3 } }}
     >
-      {/* 0–300ms — dusk field fades in */}
+      {/* 0–300ms — black → ink base */}
       <motion.div
-        className="absolute inset-0"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: SPLASH.fieldIn, ease: 'easeOut' }}
-        style={{
-          background:
-            'linear-gradient(to bottom, #07090F 0%, #101538 30%, #33255C 55%, #6B3F72 74%, #A85A6E 88%, #E0855F 100%)',
-        }}
+        className="absolute inset-0 bg-ink"
+        initial={{ opacity: 1 }}
+        animate={{ opacity: 0 }}
+        transition={{ duration: SPLASH.baseIn, ease: 'easeOut' }}
       />
 
-      {/* Centered mark + wordmark */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        {/* 300–1100ms — the Summit draws itself, then settles */}
-        <motion.div
-          initial={{ scale: 0.96 }}
-          animate={{ scale: [0.96, 1.04, 1] }}
-          transition={{ delay: SPLASH.markSettle, duration: 0.35, ease: 'easeOut' }}
-        >
-          <svg width="118" height="118" viewBox="0 0 64 64" aria-hidden="true">
-            <defs>
-              <MarkGradient id={gid} />
-            </defs>
-            {MARK_PARTS.map((part, i) => {
-              const delay = SPLASH.markIn + i * 0.22;
-              return (
-                <motion.path
-                  key={part}
-                  d={MARK_PATHS[part]}
-                  style={{
-                    ...MARK_STROKE,
-                    stroke: `url(#${gid})`,
-                    transformBox: 'view-box',
-                    transformOrigin: '32px 32px',
-                  }}
-                  initial={{ pathLength: 0, opacity: 0 }}
-                  animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ delay, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                />
-              );
-            })}
-          </svg>
-        </motion.div>
+      {/* The bloom ignites (drawn by AmaniBackground geometry, re-created here) */}
+      <motion.div
+        className="absolute rounded-full"
+        style={{
+          left: '50%',
+          top: '20%',
+          width: 'min(52vw, 560px)',
+          height: 'min(52vw, 560px)',
+          transform: 'translate(-50%, -50%)',
+          background:
+            'radial-gradient(circle, rgba(234,246,255,0.85) 0%, rgba(34,184,207,0.20) 30%, rgba(124,58,237,0.12) 52%, rgba(7,9,15,0) 70%)',
+        }}
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ delay: SPLASH.ignite, duration: 0.7, ease: 'easeOut' }}
+      />
 
-        {/* 1000–1500ms — wordmark rises */}
+      {/* 300–1000ms — the rim arc draws itself (stroke-dashoffset) */}
+      <svg
+        className="absolute"
+        style={{ top: 0, left: 0, width: '100%', height: '55vh' }}
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={`${gid}-rim`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="rgba(234,246,255,0.9)" />
+            <stop offset="0.4" stopColor="rgba(34,184,207,0.45)" />
+            <stop offset="1" stopColor="rgba(124,58,237,0)" />
+          </linearGradient>
+        </defs>
+        <motion.path
+          d="M-2,14 Q50,2 102,14"
+          fill="none"
+          stroke={`url(#${gid}-rim)`}
+          strokeWidth="0.35"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ pathLength: 1, opacity: 1 }}
+          transition={{ delay: SPLASH.ignite, duration: SPLASH.arcDraw, ease: 'easeInOut' }}
+        />
+      </svg>
+
+      {/* 900–1500ms — mark assembles just below the arc; 1500–2200ms — settles
+          into the login position (top-left) as the overlay fades beneath it */}
+      <motion.div
+        className="absolute flex flex-col items-center"
+        style={{ left: '50%', top: '38%', x: '-50%', y: '-50%' }}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{
+          opacity: [0, 1, 1, 1],
+          x: ['-50%', '-50%', `${dx}px`],
+          y: ['-50%', '-50%', `${dy}px`],
+          scale: [1, 1, 0.34],
+        }}
+        transition={{
+          opacity: { times: [0, 0.38, 0.62, 1], duration: 2.2 },
+          x: { delay: SPLASH.settle, duration: SPLASH.settleDuration, ease: [0.22, 1, 0.36, 1] },
+          y: { delay: SPLASH.settle, duration: SPLASH.settleDuration, ease: [0.22, 1, 0.36, 1] },
+          scale: { delay: SPLASH.settle, duration: SPLASH.settleDuration, ease: [0.22, 1, 0.36, 1] },
+        }}
+      >
+        <svg width="84" height="84" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <MarkGradient id={`${gid}-mark`} />
+          </defs>
+          {MARK_PARTS.map((part, i) => (
+            <motion.path
+              key={part}
+              d={MARK_PATHS[part]}
+              style={{
+                ...MARK_STROKE,
+                stroke: `url(#${gid}-mark)`,
+                transformBox: 'view-box',
+                transformOrigin: '32px 32px',
+              }}
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: 1, opacity: 1 }}
+              transition={{ delay: SPLASH.markIn + i * 0.16, duration: 0.4, ease: 'easeOut' }}
+            />
+          ))}
+        </svg>
         <motion.span
-          className="mt-4 font-semibold tracking-[0.14em] text-white"
-          style={{ fontSize: 30 }}
-          initial={{ opacity: 0, y: 16 }}
+          className="mt-3 font-semibold tracking-[0.14em] text-white"
+          style={{ fontSize: 22 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: SPLASH.wordmarkIn, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         >
           MANI
         </motion.span>
-      </div>
-
-      {/* 1400–2200ms — the sea sweeps in diagonally and settles */}
-      <div className="absolute inset-x-0 bottom-0 h-[52%]">
-        <svg
-          className="absolute bottom-0 left-[-20%] h-full w-[140%]"
-          viewBox="0 0 1680 320"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id={wgid} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1680" y2="320">
-              <stop offset="0" stopColor="#4F46E5" />
-              <stop offset="0.5" stopColor="#7C3AED" />
-              <stop offset="1" stopColor="#22B8CF" />
-            </linearGradient>
-          </defs>
-          {WAVE_LAYERS.map((layer, i) => (
-            <motion.path
-              key={layer.key}
-              d={layer.d}
-              fill={`url(#${wgid})`}
-              opacity={layer.opacity}
-              initial={{ x: -340, y: 130 }}
-              animate={{ x: 0, y: 0 }}
-              transition={{
-                delay: SPLASH.waveSweep + i * SPLASH.waveStagger,
-                duration: 0.8,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-            />
-          ))}
-        </svg>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }

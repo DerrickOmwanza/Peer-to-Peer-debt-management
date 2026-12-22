@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import AuthLayout from './components/auth/AuthLayout';
 import SplashScreen from './screens/auth/SplashScreen';
 import LoginScreen from './screens/auth/LoginScreen';
@@ -21,14 +21,16 @@ import {
   getSession,
   oauth,
   startEmail,
-  startPhone,
   verifyCode,
 } from './services/authService';
 import { MOTION } from './lib/constants';
 import { markSplashShown, shouldShowSplash } from './lib/splash';
 
 export default function App() {
-  const [step, setStep] = useState(() => (shouldShowSplash() ? 'splash' : 'login'));
+  /* The splash is an OVERLAY: login is mounted beneath it from the start,
+     so its ending melts into the page with no layout jump. */
+  const [splashVisible, setSplashVisible] = useState(shouldShowSplash);
+  const [step, setStep] = useState('login');
   const [method, setMethod] = useState(null); // 'email' | 'phone' — for the code step
   const [identity, setIdentity] = useState('');
   const [errorCount, setErrorCount] = useState(0);
@@ -41,6 +43,7 @@ export default function App() {
     getSession().then((session) => {
       if (alive && session) {
         markSplashShown();
+        setSplashVisible(false);
         setStep('home');
       }
     });
@@ -51,7 +54,7 @@ export default function App() {
 
   const finishSplash = useCallback(() => {
     markSplashShown();
-    setStep((s) => (s === 'splash' ? 'login' : s));
+    setSplashVisible(false);
   }, []);
 
   /* OAuth stub — straight to checking → success (providers arrive post-pilot) */
@@ -116,12 +119,11 @@ export default function App() {
 
   const renderStep = () => {
     switch (step) {
-      case 'splash':
-        return <SplashScreen key="splash" onFinish={finishSplash} />;
       case 'login':
         return (
           <LoginScreen
             key="login"
+            entranceDelay={splashVisible ? 2.2 : 0}
             onLogin={handleLogin}
             onOAuth={handleOAuth}
             onPhone={handlePhone}
@@ -151,7 +153,7 @@ export default function App() {
       case 'home':
         return <HomeScreen key="home" />;
       default:
-        return <LoginScreen key="login" onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} />;
+        return <LoginScreen key="login" entranceDelay={0} onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} />;
     }
   };
 
@@ -161,6 +163,11 @@ export default function App() {
         <motion.div {...MOTION.step} className="w-full">
           {renderStep()}
         </motion.div>
+      </AnimatePresence>
+
+      {/* Splash overlay — sits above the mounted login; melts into it on exit */}
+      <AnimatePresence>
+        {splashVisible && <SplashScreen key="splash" onFinish={finishSplash} />}
       </AnimatePresence>
     </AuthLayout>
   );

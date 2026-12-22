@@ -5,13 +5,13 @@
  * structure — only spacing changes. 100dvh + safe areas + no horizontal scroll.
  */
 
-import OceanDusk from '../brand/OceanDusk';
+import AmaniBackground from '../brand/AmaniBackground';
 import Logo from '../brand/Logo';
 
 export default function AuthLayout({ children }) {
   return (
     <div className="relative min-h-[100dvh] w-full overflow-hidden bg-ink">
-      <OceanDusk />
+      <AmaniBackground />
 
       {/* Brand — top-left corner; the mark acts as the A of "MANI" */}
       <div className="absolute left-5 top-5 z-20 sm:left-8 sm:top-7">

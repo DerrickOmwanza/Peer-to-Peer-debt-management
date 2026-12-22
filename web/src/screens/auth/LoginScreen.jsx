@@ -6,13 +6,15 @@
  */
 
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { AppleIcon, GoogleIcon, MailIcon, PadlockIcon, PhoneIcon } from '../../components/ui/icons';
 import { loginWithPassword, startEmail } from '../../services/authService';
 import { isAppleDevice } from '../../lib/device';
+import { MOTION } from '../../lib/constants';
 
-export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup }) {
+export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPhone, onSignup }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -50,6 +52,8 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup }) {
       ? [{ id: 'apple', label: 'Continue with Apple', Icon: AppleIcon, oauth: true }]
       : []),
   ];
+
+  const reduce = useReducedMotion();
 
   return (
     <div className="w-full">
@@ -97,19 +101,25 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup }) {
         <span className="h-px flex-1 bg-panel-line" />
       </div>
 
-      {/* Method icons */}
+      {/* Method icons — stagger in after the splash (2200ms) */}
       <div className="mt-5 flex items-center justify-center gap-4">
-        {methods.map(({ id, label, Icon, oauth }) => (
-          <button
+        {methods.map(({ id, label, Icon, oauth }, i) => (
+          <motion.div
             key={id}
-            type="button"
-            aria-label={label}
-            title={id === 'phone' ? label : `${label.replace('Continue with ', '')} — coming soon`}
-            onClick={() => (oauth ? onOAuth(id) : onPhone())}
-            className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-panel-line bg-panel/50 text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
+            initial={reduce || entranceDelay === 0 ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: entranceDelay + i * MOTION.buttonStagger, duration: 0.3 }}
           >
-            <Icon />
-          </button>
+            <button
+              type="button"
+              aria-label={label}
+              title={id === 'phone' ? label : `${label.replace('Continue with ', '')} — coming soon`}
+              onClick={() => (oauth ? onOAuth(id) : onPhone())}
+              className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-panel-line bg-panel/50 text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
+            >
+              <Icon />
+            </button>
+          </motion.div>
         ))}
       </div>
 

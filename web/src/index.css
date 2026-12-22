@@ -101,6 +101,12 @@ body {
   animation: shimmer 7s ease-in-out infinite;
 }
 
+/* Pause background loops when the tab is hidden */
+.bg-paused .star,
+.bg-paused .shimmer {
+  animation-play-state: paused !important;
+}
+
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .star,
