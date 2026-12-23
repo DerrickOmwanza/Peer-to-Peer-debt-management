@@ -34,7 +34,9 @@ export default function Input({
     <div className="w-full">
       <div
         className={`relative flex rounded-[14px] border bg-panel/40 px-4 transition ${
-          error ? 'border-danger' : 'border-panel-line focus-within:border-accent'
+          error
+            ? 'border-danger'
+            : 'border-panel-line focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgba(94,214,193,0.12)]'
         }`}
         style={{ height: 'var(--amani-field-h, 50px)' }}
       >
@@ -59,7 +61,7 @@ export default function Input({
             autoComplete={autoComplete}
             placeholder={placeholder}
             autoFocus={autoFocus}
-            className="h-full w-full min-w-0 flex-1 bg-transparent leading-none text-panel-ink outline-none placeholder:text-panel-muted/50"
+            className="amani-field-input h-full w-full min-w-0 flex-1 border-none bg-transparent leading-none text-panel-ink shadow-none outline-none placeholder:text-panel-muted/50"
             style={{ fontSize: 'var(--amani-input-font, 15px)' }}
             aria-invalid={!!error}
           />

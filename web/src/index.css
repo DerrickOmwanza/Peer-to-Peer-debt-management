@@ -58,11 +58,32 @@ body {
   background: rgba(94, 214, 193, 0.3);
 }
 
-/* Visible keyboard focus ring everywhere (accent teal) */
+/* Visible keyboard focus ring everywhere (accent teal) — buttons & links */
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: 8px;
+}
+
+/* Text fields: the WRAPPER owns the single focus indicator (:focus-within
+   border + soft glow). The inner <input> must never draw its own outline,
+   border or shadow — otherwise two teal boxes stack on focus/Tab.
+   Scoped to .amani-field-input so OTP boxes keep their own active glow. */
+.amani-field-input:focus,
+.amani-field-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border: none;
+}
+
+/* Autofill must not paint a light background over the dark field */
+.amani-field-input:-webkit-autofill,
+.amani-field-input:-webkit-autofill:hover,
+.amani-field-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-panel-ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-panel) inset;
+  caret-color: var(--color-panel-ink);
+  transition: background-color 9999s ease-in-out 0s;
 }
 
 /* Respect reduced motion — all ambient loops stop */
