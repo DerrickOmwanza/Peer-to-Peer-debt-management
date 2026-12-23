@@ -16,15 +16,28 @@
  * the account; a code to the linked mail authorizes the session.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { AppleIcon, GoogleIcon, MailIcon, PadlockIcon, PhoneIcon } from '../../components/ui/icons';
 import { loginWithPassword, startEmail, validateEmail } from '../../services/authService';
+import { detectBiometric, hasEnrolledOnDevice } from '../../services/biometrics';
 import { isAppleDevice } from '../../lib/device';
 import useWindowSize from '../../lib/useWindowSize';
 import { LAST_USED_KEY, MOTION, computeAuthLayout } from '../../lib/constants';
+
+/** Mini face-scan glyph for the Face ID button (corner brackets + dot). */
+function FaceGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="9" cy="10" r="1" fill="currentColor" />
+      <circle cx="15" cy="10" r="1" fill="currentColor" />
+      <path d="M8.5 15.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function readLastUsed() {
   try {
@@ -34,7 +47,7 @@ function readLastUsed() {
   }
 }
 
-export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onForgot }) {
+export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onForgot, onFaceId }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -48,6 +61,19 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
   const rootJustify = m.spreadShort
     ? 'justify-between' // short phones (incl. SE): proven distribution
     : 'justify-start lg:justify-center'; // else: top-anchored column / desktop centered
+
+  /* Face ID button: only when this device supports a platform authenticator
+     AND a passkey was enrolled on this browser before. */
+  const [faceAvailable, setFaceAvailable] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    detectBiometric().then((r) => {
+      if (alive && r.platformAuthenticator && hasEnrolledOnDevice('face')) setFaceAvailable(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -190,6 +216,18 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
           <Button type="submit" state={loading ? 'loading' : 'idle'}>
             {loading ? 'Signing in' : 'Log in'}
           </Button>
+
+          {faceAvailable && (
+            <button
+              type="button"
+              onClick={onFaceId}
+              className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-[14px] border border-panel-line bg-white/[0.04] font-medium text-panel-ink transition hover:border-accent/60"
+              style={{ height: 'var(--amani-btn-h, 48px)', fontSize: 'var(--amani-sub-font, 14px)' }}
+            >
+              <FaceGlyph />
+              Continue with Face ID
+            </button>
+          )}
         </form>
       </div>
 

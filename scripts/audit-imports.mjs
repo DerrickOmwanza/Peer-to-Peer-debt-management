@@ -38,6 +38,7 @@ const GLOBALS = new Set([
   'React', 'Component', 'Fragment',
   'String', 'Number', 'Boolean', 'Error', 'Promise', 'Object', 'Array',
   'Map', 'Set', 'Date', 'JSON', 'Math', 'RegExp',
+  'Uint8Array', 'Uint16Array', 'ArrayBuffer', 'Uint8ClampedArray',
 ]);
 
 let problems = 0;

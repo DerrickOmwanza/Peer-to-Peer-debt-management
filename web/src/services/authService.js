@@ -49,6 +49,16 @@ export function maskIdentity(identity, method) {
   return `${user.slice(0, 1)}•••@${domain}`;
 }
 
+/** Persist the session (called after OTP verify AND after passkey verify). */
+export function storeSession(token, user) {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    /* storage unavailable — session lives for the tab only */
+  }
+}
+
 export function getStoredSession() {
   try {
     const token = localStorage.getItem(TOKEN_KEY);
@@ -138,12 +148,7 @@ export async function startEmail(email) {
 
 export async function verifyCode(identity, method, code) {
   const { data } = await api.post('/auth/verify', { identity, method, code });
-  try {
-    localStorage.setItem(TOKEN_KEY, data.token);
-    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-  } catch {
-    /* storage unavailable — session lives for the tab only */
-  }
+  storeSession(data.token, data.user);
   return { verified: true, user: data.user };
 }
 

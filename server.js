@@ -15,6 +15,7 @@ app.use(express.json());
 
 // Routes
 app.use('/api/auth', require('./src/routes/auth'));
+app.use('/api/auth/webauthn', require('./src/routes/webauthn'));
 app.use('/api/users', require('./src/routes/users'));
 app.use('/api/loans', require('./src/routes/loans'));
 app.use('/api/disputes', require('./src/routes/disputes'));

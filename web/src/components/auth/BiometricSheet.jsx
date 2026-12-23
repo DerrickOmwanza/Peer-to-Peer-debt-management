@@ -18,7 +18,7 @@ const STATUS_TEXT = {
   failed: 'Not recognised',
 };
 
-export default function BiometricSheet({ kind = 'face', phase, onCancel, onRetry, onUsePassword }) {
+export default function BiometricSheet({ kind = 'face', phase, onCancel, onRetry, onUsePassword, fallbackLabel = 'Use password' }) {
   const failed = phase === 'failed';
 
   return (
@@ -74,7 +74,7 @@ export default function BiometricSheet({ kind = 'face', phase, onCancel, onRetry
               onClick={onUsePassword}
               className="h-11 cursor-pointer rounded-full border border-white/15 px-6 text-[14px] font-medium text-white transition hover:border-white/30"
             >
-              Use password
+              {fallbackLabel}
             </button>
           </div>
         )}

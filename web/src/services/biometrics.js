@@ -1,28 +1,42 @@
 /**
- * Biometrics service — Face ID now, fingerprint later. Same flow, same UI.
+ * Biometrics service — LIVE passkey flow (Face ID now, fingerprint later).
  *
- * REAL AUTHENTICATION MODEL (WebAuthn passkeys):
- *  - The device creates/scans biometrics internally. We NEVER see, capture
- *    or store face/fingerprint data — only a public key on the server.
- *  - Login = server-issued one-time challenge → device signs it →
- *    server verifies the signature. An animation alone never logs anyone in.
- *  - Users enable it AFTER a normal login. Password login stays the fallback.
+ * Real authentication, WebAuthn end-to-end:
+ *  - Enrollment: after a normal login, the device creates a passkey
+ *    (Face ID / fingerprint prompt is the OS's own — we never see it).
+ *    Only the PUBLIC key is stored on the server. No biometric data
+ *    ever leaves the device; there is no camera capture.
+ *  - Login: server sends a one-time challenge → device signs it with
+ *    the enrolled key → server verifies → JWT session. An animation
+ *    alone never logs anyone in.
+ *  - Password/OTP login remains the permanent fallback.
+ *  - Button visibility: a device shows "Continue with Face ID" only when
+ *    it has a platform authenticator AND this browser enrolled before
+ *    (local flag set at enrollment time).
  *
- * BACKEND STILL TO BUILD (Step 3b, before wiring into login):
- *  1. @simplewebauthn/server on the Node backend
- *  2. DB table: webauthn_credentials (user_id, credential_id, public_key,
- *     counter, transports, label, created_at)
- *  3. Endpoints: POST /auth/webauthn/register/options + /register/verify
- *     (authenticated — enrollment), POST /auth/webauthn/authenticate/options
- *     + /authenticate/verify (short-lived challenge, 5 min)
- *  4. RP_ID / origin config per environment (localhost dev, Vercel prod)
- *
- * Until then everything here is detection + UI scaffolding behind the
- * DEV preview route. Fingerprint later = same challenge flow, different
- * authenticator label — zero animation/state-machine rewrites.
+ * Fingerprint later = same challenge flow + sheet; only the label and
+ * the OS prompt differ.
  */
 
-const BACKEND_READY = false;
+import api from './api';
+import { storeSession } from './authService';
+
+/* ---------------- base64url helpers ---------------- */
+
+const b64urlEncode = (buf) => {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+const b64urlDecode = (str) => {
+  const pad = '='.repeat((4 - (str.length % 4)) % 4);
+  const bin = atob((str + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer;
+};
+
+/* ---------------- detection ---------------- */
 
 /** What does this device/browser support? (WebAuthn can't distinguish
     face vs fingerprint — the platform authenticator decides internally.) */
@@ -48,23 +62,112 @@ export function biometricLabel(kind = 'face') {
   return 'Fingerprint';
 }
 
-/* ----------------------------------------------------------
- * Challenge flow — TODO (Step 3b backend)
- * ---------------------------------------------------------- */
-
-export async function startBiometricLogin(/* kind */) {
-  if (!BACKEND_READY) throw new Error('backend-not-ready');
-  // 1. POST /auth/webauthn/authenticate/options → challenge + allowCredentials
-  // 2. navigator.credentials.get({ publicKey })
-  // 3. POST /auth/webauthn/authenticate/verify → { token, user }
-  throw new Error('backend-not-ready');
+/** Has THIS browser enrolled a passkey for this kind before? */
+export function hasEnrolledOnDevice(kind = 'face') {
+  try {
+    return localStorage.getItem(`amani.bioEnrolled.${kind}`) === '1';
+  } catch {
+    return false;
+  }
 }
 
-export async function registerBiometric(/* kind, label */) {
-  if (!BACKEND_READY) throw new Error('backend-not-ready');
-  // Requires an authenticated session (enrollment after normal login):
-  // 1. POST /auth/webauthn/register/options (Authorization: Bearer …)
-  // 2. navigator.credentials.create({ publicKey })
-  // 3. POST /auth/webauthn/register/verify
-  throw new Error('backend-not-ready');
+function setEnrolledOnDevice(kind) {
+  try {
+    localStorage.setItem(`amani.bioEnrolled.${kind}`, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ---------------- encode device responses ---------------- */
+
+function encodeAssertion(a) {
+  return {
+    id: a.id,
+    rawId: b64urlEncode(a.rawId),
+    type: a.type,
+    response: {
+      clientDataJSON: b64urlEncode(a.response.clientDataJSON),
+      authenticatorData: b64urlEncode(a.response.authenticatorData),
+      signature: b64urlEncode(a.response.signature),
+      userHandle: a.response.userHandle ? b64urlEncode(a.response.userHandle) : null,
+    },
+  };
+}
+
+function encodeAttestation(a) {
+  return {
+    id: a.id,
+    rawId: b64urlEncode(a.rawId),
+    type: a.type,
+    response: {
+      clientDataJSON: b64urlEncode(a.response.clientDataJSON),
+      attestationObject: b64urlEncode(a.response.attestationObject),
+      transports: a.response.getTransports ? a.response.getTransports() : undefined,
+    },
+  };
+}
+
+/* ---------------- flows ---------------- */
+
+/** Sign in with the enrolled passkey. Resolves { user }; stores the session. */
+export async function startBiometricLogin(kind = 'face') {
+  if (!('PublicKeyCredential' in window)) throw new Error('Passkeys are not supported on this device.');
+  const { data } = await api.post('/auth/webauthn/authenticate/options', {});
+  const o = data.options;
+
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge: b64urlDecode(o.challenge),
+      rpId: o.rpId,
+      timeout: o.timeout || 60000,
+      userVerification: o.userVerification || 'preferred',
+      allowCredentials: (o.allowCredentials || []).map((c) => ({
+        id: b64urlDecode(c.id),
+        type: c.type,
+        transports: c.transports,
+      })),
+    },
+  });
+
+  const { data: res } = await api.post('/auth/webauthn/authenticate/verify', {
+    response: encodeAssertion(assertion),
+  });
+  storeSession(res.token, res.user);
+  return res.user;
+}
+
+/** Enroll this device's passkey (must be signed in). */
+export async function registerBiometric(kind = 'face', label) {
+  if (!('PublicKeyCredential' in window)) throw new Error('Passkeys are not supported on this device.');
+  const { data } = await api.post('/auth/webauthn/register/options', {});
+  const o = data.options;
+
+  const credential = await navigator.credentials.create({
+    publicKey: {
+      challenge: b64urlDecode(o.challenge),
+      rp: o.rp,
+      user: {
+        id: b64urlDecode(o.user.id),
+        name: o.user.name,
+        displayName: o.user.displayName,
+      },
+      pubKeyCredParams: o.pubKeyCredParams,
+      timeout: o.timeout || 60000,
+      attestation: o.attestation || 'none',
+      authenticatorSelection: o.authenticatorSelection,
+      excludeCredentials: (o.excludeCredentials || []).map((c) => ({
+        id: b64urlDecode(c.id),
+        type: c.type,
+        transports: c.transports,
+      })),
+    },
+  });
+
+  const { data: res } = await api.post('/auth/webauthn/register/verify', {
+    response: encodeAttestation(credential),
+    label: label || biometricLabel(kind),
+  });
+  setEnrolledOnDevice(kind);
+  return res;
 }
