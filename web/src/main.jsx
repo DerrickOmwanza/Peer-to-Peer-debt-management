@@ -2,7 +2,6 @@ import { StrictMode, Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.jsx';
-import BgLab from './screens/dev/BgLab.jsx';
 
 /* ------------------------------------------------------------------
  * Diagnostics: if anything fails at runtime, show the error ON SCREEN
@@ -62,15 +61,10 @@ class ErrorBoundary extends Component {
   }
 }
 
-// Dev tool route — the background tuning lab
-if (window.location.pathname === '/bg-lab') {
-  createRoot(document.getElementById('root')).render(<BgLab />);
-} else {
-  createRoot(document.getElementById('root')).render(
-    <StrictMode>
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    </StrictMode>
-  );
-}
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  </StrictMode>
+);

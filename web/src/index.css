@@ -67,52 +67,8 @@ body {
   border-radius: 8px;
 }
 
-/* ============================================================
-   AMBIENT MOTION — star twinkle & sea shimmer (CSS-only loops)
-   ============================================================ */
-
-@keyframes twinkle {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
-@keyframes shimmer {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: translateX(-1.5%);
-  }
-  50% {
-    opacity: 1;
-    transform: translateX(1.5%);
-  }
-}
-
-.star {
-  animation: twinkle 5s ease-in-out infinite;
-}
-
-.shimmer {
-  animation: shimmer 7s ease-in-out infinite;
-}
-
-/* Pause background loops when the tab is hidden */
-.bg-paused .star,
-.bg-paused .shimmer {
-  animation-play-state: paused !important;
-}
-
-/* Respect reduced motion */
+/* Respect reduced motion — all ambient loops stop */
 @media (prefers-reduced-motion: reduce) {
-  .star,
-  .shimmer {
-    animation: none;
-  }
   *,
   *::before,
   *::after {

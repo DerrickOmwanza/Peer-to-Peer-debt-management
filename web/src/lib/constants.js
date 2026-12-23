@@ -37,20 +37,25 @@ export const TIMING = {
 };
 
 /**
- * Splash choreography (ms) — total under 2.4s.
- *  0–300      gradient field fades in
- *  300–1100   Summit mark assembles (halves glide in, bridge draws), settles
- *  1000–1500  wordmark rises
- *  1400–2200  wave bands sweep diagonally, settle into login-header position
- *  2200       login buttons stagger in (40ms apart, handled by LoginScreen)
+ * Splash choreography (seconds) — total under 2.4s. One continuous story:
+ *  0.00–0.30  black reveals the ink base
+ *  0.30       dawn glow fades in behind the stage
+ *  0.55–1.0   the Summit draws itself (legs + floating crossbar)
+ *  1.30–1.85  the finished mark rotates 180° (coin settle; mark is symmetric)
+ *  1.35–1.7   "MANI" spans out letter by letter → AMANI
+ *  1.95–2.40  the lockup glides to the top-left login position as the
+ *              overlay fades (login is mounted beneath — no layout jump)
+ *  2.20       login controls stagger in (40ms apart, handled by LoginScreen)
  */
 export const SPLASH = {
-  fieldIn: 0.3,
-  markIn: 0.3,
-  markSettle: 1.05,
-  wordmarkIn: 1.0,
-  waveSweep: 1.4,
-  waveStagger: 0.12,
+  baseIn: 0.3,
+  ignite: 0.3,
+  markIn: 0.55,
+  rotateStart: 1.3,
+  rotateDur: 0.55,
+  wordmarkIn: 1.35,
+  settle: 1.95,
+  settleDuration: 0.45,
   total: 2400,
 };
 

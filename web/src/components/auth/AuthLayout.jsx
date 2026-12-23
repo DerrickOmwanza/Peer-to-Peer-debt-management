@@ -21,8 +21,8 @@ export default function AuthLayout({ children }) {
       {/* Frosted form card, vertically centered */}
       <div className="relative z-10 flex min-h-[100dvh] items-center justify-center px-4 pb-10 pt-24 sm:px-6 sm:pt-28">
         <div
-          className="w-full max-w-[420px] rounded-[20px] border border-white/10 bg-panel/90 p-6 backdrop-blur-xl sm:p-8"
-          style={{ boxShadow: '0 30px 90px rgba(7, 9, 15, 0.55)' }}
+          className="w-full max-w-[420px] rounded-[20px] border border-white/10 bg-panel/[0.97] p-6 backdrop-blur-xl sm:p-8"
+          style={{ boxShadow: '0 24px 60px rgba(7, 9, 15, 0.45)' }}
         >
           {children}
         </div>

@@ -1,30 +1,52 @@
 /**
- * Screen: SPLASH — "First Light" (under 2.4s, once per session on web /
- * every cold start standalone). Renders as an OVERLAY on top of the login
- * so its ending melts into the real page with no layout jump.
+ * Screen: SPLASH — the mark's birth (under 2.4s, once per session on web /
+ * every cold start standalone). Rendered as an OVERLAY above the mounted
+ * login, so its ending melts into the page with no layout jump.
  *
- *  0–300ms     black → ink base
- *  300–1000ms  the bloom ignites at the top; the rim arc draws itself
- *  900–1500ms  the logo mark assembles just below the arc; "MANI" rises
- *  1500–2200ms the lockup settles into its login position (top-left) as the
- *              overlay fades — login's own brand row is already beneath it
- *  2200ms      the login buttons stagger in (LoginScreen entranceDelay)
+ * Choreography — ONE motion story:
+ *   0.3s   the Summit draws itself (legs + floating crossbar, pathLength)
+ *   1.3s   the finished mark rotates 180° like a coin settling — the mark
+ *          is mirror-symmetric, so it lands exactly as it started
+ *   1.35s  "MANI" spans out letter by letter beside it → AMANI
+ *   1.95s  the whole lockup glides to the top-left corner and shrinks to
+ *          header size as the overlay fades — login's identical brand row
+ *          is already there beneath it
+ *   2.2s   the login controls stagger in (LoginScreen entranceDelay)
  *
- *  Tap anywhere to skip. Reduced motion: a 300ms crossfade.
+ * Tap anywhere to skip. Reduced motion: a 300ms crossfade.
  *
- * NOTE ON UNITS: centering translates live on plain wrapper divs; framer
- * only animates unitless px / scale on inner elements — never mixes % and px.
+ * UNITS RULE (hard-won): centering translates live on plain wrapper divs;
+ * framer animates only px / unitless values on inner elements.
  */
 
 import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
 import { MARK_PATHS, MARK_PARTS, MarkGradient, MARK_STROKE } from '../../components/brand/Logo';
-import { BRAND, SPLASH } from '../../lib/constants';
+import { SPLASH } from '../../lib/constants';
+
+/* Header lockup geometry (AuthLayout brandRow): mark 34px, pads 20px (top-left,
+   mobile) / 32px + 28px (sm+). The splash lockup is the same lockup at 84px,
+   so the settle scale is 34/84 and the target is the header lockup's center. */
+const HEADER = { mark: 34, padMobile: 20, padSmX: 32, padSmY: 28, lockupHalfW: 66 };
+
+function settleTarget() {
+  const sm = window.innerWidth >= 640;
+  const padL = sm ? HEADER.padSmX : HEADER.padMobile;
+  const padT = sm ? HEADER.padSmY : HEADER.padMobile;
+  const targetX = padL + HEADER.lockupHalfW; // approx. lockup center
+  const targetY = padT + HEADER.mark / 2;
+  return {
+    dx: targetX - window.innerWidth / 2,
+    dy: targetY - window.innerHeight * 0.38,
+    scale: HEADER.mark / 84,
+  };
+}
 
 export default function SplashScreen({ onFinish }) {
   const reduce = useReducedMotion();
   const gid = `amani-splash-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const target = settleTarget();
 
   // Auto-finish at the end of the choreography
   useEffect(() => {
@@ -32,7 +54,7 @@ export default function SplashScreen({ onFinish }) {
     return () => clearTimeout(t);
   }, [onFinish]);
 
-  /* Reduced motion — 300ms crossfade of a static brand card */
+  /* Reduced motion — 300ms crossfade of a static lockup */
   if (reduce) {
     return (
       <motion.div
@@ -43,8 +65,8 @@ export default function SplashScreen({ onFinish }) {
         transition={{ duration: 0.3 }}
         onClick={onFinish}
       >
-        <div className="flex items-center gap-2">
-          <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true">
+        <div className="flex items-center gap-[18px]">
+          <svg width="84" height="84" viewBox="0 0 64 64" aria-hidden="true">
             <defs>
               <MarkGradient id={gid} />
             </defs>
@@ -52,16 +74,13 @@ export default function SplashScreen({ onFinish }) {
               <path key={part} d={MARK_PATHS[part]} style={{ ...MARK_STROKE, stroke: `url(#${gid})` }} />
             ))}
           </svg>
-          <span className="text-2xl font-semibold tracking-[0.14em] text-white">MANI</span>
+          <span className="font-semibold tracking-[0.14em] text-white" style={{ fontSize: 44 }}>
+            MANI
+          </span>
         </div>
       </motion.div>
     );
   }
-
-  /* Settle target: the login brand row (top-left corner).
-     dx/dy are pure px numbers — computed once per mount. */
-  const dx = 37 - window.innerWidth / 2;
-  const dy = 37 - window.innerHeight * 0.38;
 
   return (
     <motion.div
@@ -71,107 +90,89 @@ export default function SplashScreen({ onFinish }) {
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.3 } }}
     >
-      {/* 0–300ms — black reveals the ink base */}
+      {/* Black reveals the ink base (0–300ms) */}
       <motion.div
-        className="absolute inset-0 bg-ink"
+        className="absolute inset-0"
+        style={{ background: '#000000' }}
         initial={{ opacity: 1 }}
         animate={{ opacity: 0 }}
         transition={{ duration: SPLASH.baseIn, ease: 'easeOut' }}
       />
 
-      {/* 300–1000ms — the bloom ignites (wrapper centers, motion scales) */}
+      {/* Soft dawn glow behind the stage (0.3s in) */}
+      <motion.div
+        className="absolute inset-0"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: SPLASH.ignite, duration: 0.9, ease: 'easeOut' }}
+        style={{
+          background:
+            'radial-gradient(70% 45% at 50% 18%, rgba(124,58,237,0.16), transparent 65%),' +
+            'radial-gradient(55% 40% at 50% 18%, rgba(234,246,255,0.10), transparent 60%)',
+        }}
+      />
+
+      {/* Stage: wrapper centers (plain div); inner motion animates px/scale only */}
       <div
         className="absolute"
-        style={{
-          left: '50%',
-          top: '20%',
-          transform: 'translate(-50%, -50%)',
-        }}
+        style={{ left: '50%', top: '38%', transform: 'translate(-50%, -50%)' }}
       >
         <motion.div
-          className="rounded-full"
-          style={{
-            width: 'min(52vw, 560px)',
-            height: 'min(52vw, 560px)',
-            background:
-              'radial-gradient(circle, rgba(234,246,255,0.85) 0%, rgba(34,184,207,0.20) 30%, rgba(124,58,237,0.12) 52%, rgba(7,9,15,0) 70%)',
-          }}
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: SPLASH.ignite, duration: 0.7, ease: 'easeOut' }}
-        />
-      </div>
-
-      {/* 300–1000ms — the rim arc draws itself (stroke-dashoffset) */}
-      <svg
-        className="absolute left-0 top-0 h-[55vh] w-full"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`${gid}-rim`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="rgba(234,246,255,0.9)" />
-            <stop offset="0.4" stopColor="rgba(34,184,207,0.45)" />
-            <stop offset="1" stopColor="rgba(124,58,237,0)" />
-          </linearGradient>
-        </defs>
-        <motion.path
-          d="M-2,14 Q50,2 102,14"
-          fill="none"
-          stroke={`url(#${gid}-rim)`}
-          strokeWidth="0.35"
-          initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ delay: SPLASH.ignite, duration: SPLASH.arcDraw, ease: 'easeInOut' }}
-        />
-      </svg>
-
-      {/* 900–1500ms — mark assembles below the arc.
-          1500–2200ms — the lockup settles to the top-left (px-only motion). */}
-      <div
-        className="absolute"
-        style={{
-          left: '50%',
-          top: '38%',
-          transform: 'translate(-50%, -50%)',
-        }}
-      >
-        <motion.div
-          className="flex flex-col items-center"
+          className="flex items-center gap-[18px]"
           initial={{ x: 0, y: 0, scale: 1 }}
-          animate={{ x: dx, y: dy, scale: 0.34 }}
-          transition={{ delay: SPLASH.settle, duration: SPLASH.settleDuration, ease: [0.22, 1, 0.36, 1] }}
+          animate={{ x: target.dx, y: target.dy, scale: target.scale }}
+          transition={{
+            delay: SPLASH.settle,
+            duration: SPLASH.settleDuration,
+            ease: [0.22, 1, 0.36, 1],
+          }}
         >
-          <svg width="84" height="84" viewBox="0 0 64 64" aria-hidden="true">
-            <defs>
-              <MarkGradient id={`${gid}-mark`} />
-            </defs>
-            {MARK_PARTS.map((part, i) => (
-              <motion.path
-                key={part}
-                d={MARK_PATHS[part]}
-                style={{
-                  ...MARK_STROKE,
-                  stroke: `url(#${gid}-mark)`,
-                  transformBox: 'view-box',
-                  transformOrigin: '32px 32px',
-                }}
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: 1, opacity: 1 }}
-                transition={{ delay: SPLASH.markIn + i * 0.16, duration: 0.4, ease: 'easeOut' }}
-              />
-            ))}
-          </svg>
-          <motion.span
-            className="mt-3 font-semibold tracking-[0.14em] text-white"
-            style={{ fontSize: 22 }}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: SPLASH.wordmarkIn, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          {/* The mark: draws itself, then rotates 180° like a coin settling */}
+          <motion.div
+            style={{ transformPerspective: 700 }}
+            initial={{ rotateY: 0, scale: 1 }}
+            animate={{ rotateY: 180, scale: [1, 1.06, 1] }}
+            transition={{
+              rotateY: { delay: SPLASH.rotateStart, duration: SPLASH.rotateDur, ease: [0.22, 1, 0.36, 1] },
+              scale: { delay: SPLASH.rotateStart, duration: SPLASH.rotateDur, ease: 'easeOut' },
+            }}
           >
-            {BRAND.name.toUpperCase()}
-          </motion.span>
+            <svg width="84" height="84" viewBox="0 0 64 64" aria-hidden="true">
+              <defs>
+                <MarkGradient id={gid} />
+              </defs>
+              {MARK_PARTS.map((part, i) => (
+                <motion.path
+                  key={part}
+                  d={MARK_PATHS[part]}
+                  style={{
+                    ...MARK_STROKE,
+                    stroke: `url(#${gid})`,
+                    transformBox: 'view-box',
+                    transformOrigin: '32px 32px',
+                  }}
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ delay: SPLASH.markIn + i * 0.16, duration: 0.4, ease: 'easeOut' }}
+                />
+              ))}
+            </svg>
+          </motion.div>
+
+          {/* MANI spans out, letter by letter */}
+          <span className="font-semibold tracking-[0.14em] text-white" style={{ fontSize: 44, lineHeight: 1 }}>
+            {'MANI'.split('').map((ch, i) => (
+              <motion.span
+                key={i}
+                className="inline-block"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: SPLASH.wordmarkIn + i * 0.09, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {ch}
+              </motion.span>
+            ))}
+          </span>
         </motion.div>
       </div>
     </motion.div>
