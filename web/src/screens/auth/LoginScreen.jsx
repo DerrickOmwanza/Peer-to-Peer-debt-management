@@ -5,16 +5,24 @@
  * (phone = passwordless code, Google, Apple) → "New here? Sign up".
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { AppleIcon, GoogleIcon, MailIcon, PadlockIcon, PhoneIcon } from '../../components/ui/icons';
-import { loginWithPassword, startEmail } from '../../services/authService';
+import { loginWithPassword, startEmail, validateEmail } from '../../services/authService';
 import { isAppleDevice } from '../../lib/device';
-import { MOTION } from '../../lib/constants';
+import { LAST_USED_KEY, MOTION } from '../../lib/constants';
 
-export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPhone, onSignup }) {
+function readLastUsed() {
+  try {
+    return localStorage.getItem(LAST_USED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPhone, onSignup, onForgot }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -44,6 +52,27 @@ export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPho
       setLoading(false);
     }
   };
+
+  /* Forgot password → email code sign-in (backend verifies by email;
+     no password needed once the code checks out). */
+  const handleForgot = async () => {
+    setFormError('');
+    if (!validateEmail(email)) {
+      setFieldErrors((prev) => ({ ...prev, email: 'Enter your email to receive a code.' }));
+      return;
+    }
+    setLoading(true);
+    try {
+      const { devCode } = await startEmail(email.trim());
+      onForgot(email.trim(), devCode);
+    } catch (err) {
+      setFormError(err.response?.data?.error || err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const lastUsed = useMemo(readLastUsed, []);
 
   const methods = [
     { id: 'phone', label: 'Continue with phone', Icon: PhoneIcon, oauth: false },
@@ -81,6 +110,16 @@ export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPho
           placeholder="••••••••"
         />
 
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleForgot}
+            className="cursor-pointer text-[13px] text-panel-muted transition-colors hover:text-violet-core"
+          >
+            Forgot password?
+          </button>
+        </div>
+
         {formError && (
           <p className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-[13px] text-danger" role="alert">
             {formError}
@@ -115,9 +154,15 @@ export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPho
               aria-label={label}
               title={id === 'phone' ? label : `${label.replace('Continue with ', '')} — coming soon`}
               onClick={() => (oauth ? onOAuth(id) : onPhone())}
-              className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-panel-line bg-panel/50 text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
+              className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-panel-line bg-panel/50 text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
             >
               <Icon />
+              {lastUsed === id && (
+                <span
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-cyan-core ring-2 ring-panel"
+                  aria-hidden="true"
+                />
+              )}
             </button>
           </motion.div>
         ))}
@@ -132,6 +177,16 @@ export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPho
         >
           Sign up
         </button>
+      </p>
+
+      <p className="mt-4 text-center text-[11px] text-panel-muted">
+        <a href="#privacy" className="transition-colors hover:text-panel-ink">
+          Privacy
+        </a>
+        <span className="mx-1.5">·</span>
+        <a href="#terms" className="transition-colors hover:text-panel-ink">
+          Terms
+        </a>
       </p>
     </div>
   );

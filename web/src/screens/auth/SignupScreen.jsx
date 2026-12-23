@@ -95,6 +95,7 @@ export default function SignupScreen({ onBack, onRegistered }) {
           value={form.password}
           onChange={set('password')}
           error={fieldErrors.password}
+          hint="8+ characters"
           icon={<PadlockIcon />}
           eye
           autoComplete="new-password"

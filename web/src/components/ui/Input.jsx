@@ -17,6 +17,7 @@ export default function Input({
   value,
   onChange,
   error,
+  hint,
   icon,
   prefix,
   eye = false,
@@ -75,11 +76,13 @@ export default function Input({
         </div>
       </div>
 
-      {error && (
+      {error ? (
         <p className="mt-1.5 text-[13px] text-danger" role="alert">
           {error}
         </p>
-      )}
+      ) : hint ? (
+        <p className="mt-1.5 text-[12px] text-panel-muted">{hint}</p>
+      ) : null}
     </div>
   );
 }

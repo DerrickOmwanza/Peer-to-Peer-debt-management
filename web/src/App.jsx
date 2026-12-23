@@ -23,8 +23,16 @@ import {
   startEmail,
   verifyCode,
 } from './services/authService';
-import { MOTION } from './lib/constants';
+import { LAST_USED_KEY, MOTION } from './lib/constants';
 import { markSplashShown, shouldShowSplash } from './lib/splash';
+
+function rememberLastUsed(method) {
+  try {
+    localStorage.setItem(LAST_USED_KEY, method);
+  } catch {
+    /* private mode — the dot simply won't persist */
+  }
+}
 
 export default function App() {
   /* The splash is an OVERLAY: login is mounted beneath it from the start,
@@ -59,6 +67,7 @@ export default function App() {
 
   /* OAuth stub — straight to checking → success (providers arrive post-pilot) */
   const handleOAuth = useCallback(async (provider) => {
+    rememberLastUsed(provider);
     setStep('checking');
     try {
       await oauth(provider);
@@ -71,6 +80,7 @@ export default function App() {
   /* login: credentials proven → email code is the authorization step.
      A 429 (resend cooldown) is fine — the previous code is still valid. */
   const handleLogin = useCallback(async (email, pilotCodeHint) => {
+    rememberLastUsed('email');
     setIdentity(email);
     setMethod('email');
     try {
@@ -92,8 +102,18 @@ export default function App() {
 
   /* phone icon: passwordless — code straight to the phone */
   const handlePhone = useCallback(() => {
+    rememberLastUsed('phone');
     setMethod('phone');
     setStep('input');
+  }, []);
+
+  /* forgot password: the email code becomes the authorization */
+  const handleForgot = useCallback((email, pilotCode) => {
+    rememberLastUsed('email');
+    setIdentity(email);
+    setMethod('email');
+    setDevCode(pilotCode ?? null);
+    setStep('code');
   }, []);
 
   const handlePhoneSubmitted = useCallback((phone, pilotCode) => {
@@ -128,6 +148,7 @@ export default function App() {
             onOAuth={handleOAuth}
             onPhone={handlePhone}
             onSignup={() => setStep('signup')}
+            onForgot={handleForgot}
           />
         );
       case 'signup':
@@ -153,7 +174,7 @@ export default function App() {
       case 'home':
         return <HomeScreen key="home" />;
       default:
-        return <LoginScreen key="login" entranceDelay={0} onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} />;
+        return <LoginScreen key="login" entranceDelay={0} onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} onForgot={handleForgot} />;
     }
   };
 

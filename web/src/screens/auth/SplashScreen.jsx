@@ -84,7 +84,7 @@ export default function SplashScreen({ onFinish }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 cursor-pointer bg-ink"
+      className="fixed inset-0 z-50 cursor-pointer"
       onClick={onFinish}
       aria-hidden="true"
       initial={{ opacity: 1 }}
