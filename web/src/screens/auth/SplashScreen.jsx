@@ -23,7 +23,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
 import { MARK_PATHS, MARK_PARTS, MarkGradient, MARK_STROKE } from '../../components/brand/Logo';
 import AmaniBackground from '../../components/brand/AmaniBackground';
-import { BRAND, SPLASH } from '../../lib/constants';
+import useMediaQuery from '../../lib/useMediaQuery';
+import { BRAND, LAYOUT, SPLASH } from '../../lib/constants';
 
 /* Header lockup geometry (AuthLayout brandRow): mark 34px, pads 20px (top-left,
    mobile) / 32px + 28px (sm+). The splash lockup is the same lockup at 84px,
@@ -45,6 +46,7 @@ function settleTarget() {
 
 export default function SplashScreen({ onFinish }) {
   const reduce = useReducedMotion();
+  const isDesktop = useMediaQuery(LAYOUT.desktopQuery);
   const gid = `amani-splash-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const target = settleTarget();
 
@@ -91,7 +93,10 @@ export default function SplashScreen({ onFinish }) {
       exit={{ opacity: 0, transition: { duration: 0.3 } }}
     >
       {/* The splash's own window: the horizon scene lives here too */}
-      <AmaniBackground />
+      <AmaniBackground
+        horizonPct={isDesktop ? LAYOUT.horizon.desktop : LAYOUT.horizon.mobile}
+        flarePx={isDesktop ? LAYOUT.flare.desktop : LAYOUT.flare.mobile}
+      />
 
       {/* Black reveals the scene (0–300ms) */}
       <motion.div

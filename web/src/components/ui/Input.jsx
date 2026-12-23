@@ -33,7 +33,7 @@ export default function Input({
   return (
     <div className="w-full">
       <div
-        className={`relative rounded-[14px] border bg-panel/40 px-4 pb-2.5 pt-6 transition ${
+        className={`relative rounded-[14px] border bg-panel/40 px-4 pb-1 pt-[18px] transition ${
           error
             ? 'border-danger'
             : 'border-panel-line focus-within:border-violet-core focus-within:ring-4 focus-within:ring-violet-core/10'
@@ -56,11 +56,12 @@ export default function Input({
             type={effectiveType}
             value={value}
             onChange={onChange}
+            onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
             inputMode={inputMode}
             autoComplete={autoComplete}
             placeholder={placeholder}
             autoFocus={autoFocus}
-            className="h-8 w-full min-w-0 flex-1 bg-transparent text-[15px] text-panel-ink outline-none placeholder:text-panel-muted/50"
+            className="h-7 w-full min-w-0 flex-1 bg-transparent text-[15px] text-panel-ink outline-none placeholder:text-panel-muted/50"
             aria-invalid={!!error}
           />
           {eye && (

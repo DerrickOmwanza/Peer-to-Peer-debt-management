@@ -184,7 +184,7 @@ export default function App() {
       <AnimatePresence mode="wait" initial={false}>
         {step !== 'splash' && (
           <AuthLayout key="auth-layout">
-            <motion.div {...MOTION.step} className="w-full">
+            <motion.div {...MOTION.step} className="flex w-full flex-1 flex-col">
               {renderStep()}
             </motion.div>
           </AuthLayout>

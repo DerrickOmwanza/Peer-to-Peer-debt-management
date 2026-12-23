@@ -6,12 +6,15 @@
  *   - a thin warm edge + soft glow fading into a dark body below
  *   - a sun glint: bright dot + thin horizontal streak, right of centre
  *
- * Tune by changing HORIZON_TOP (horizon height; the glint follows it)
- * and SUN_LEFT (glint position). Static scene — no animation loops,
- * which keeps it buttery on low-end Android and in the standalone app.
+ * POSITIONING CONTRACT: the horizon height and glow size come from
+ * LAYOUT (lib/constants) via props, shared with the form layout — the
+ * form's top offset is computed from these same values (+32px clearance),
+ * so visuals and text can never overlap at any viewport size.
+ * Static scene — no animation loops; buttery on any device.
  */
 
-const HORIZON_TOP = '32%'; // planet crest height (glint tracks this + 8px)
+import { LAYOUT } from '../../lib/constants';
+
 const SUN_LEFT = '68%'; // sun glint horizontal position
 
 /** Deterministic starfield (same sky every load) — file-faithful LCG. */
@@ -27,7 +30,12 @@ function makeStars(n) {
 }
 const STARS = makeStars(110);
 
-export default function AmaniBackground({ className = '' }) {
+export default function AmaniBackground({
+  horizonPct = LAYOUT.horizon.mobile,
+  flarePx = LAYOUT.flare.mobile,
+  className = '',
+}) {
+  const glintTop = `calc(${horizonPct}% + ${LAYOUT.glowOffset}px)`;
   const planetMask =
     'linear-gradient(90deg, transparent calc(50% - 60vw), #000 50%, transparent calc(50% + 60vw))';
 
@@ -54,7 +62,7 @@ export default function AmaniBackground({ className = '' }) {
           width: 'max(190vw, 700px)',
           height: 'max(190vw, 700px)',
           left: 'calc(50% - max(190vw, 700px) / 2)',
-          top: HORIZON_TOP,
+          top: `${horizonPct}%`,
           background: 'radial-gradient(circle at 50% 0, #2a211d 0, #100d0f 14%, #070608 32%)',
           boxShadow:
             'inset 0 2px 1px rgba(255,236,214,.75), inset 0 14px 24px -6px rgba(214,170,135,.45), 0 -2px 8px rgba(255,226,196,.55), 0 -18px 60px rgba(190,145,115,.30)',
@@ -68,7 +76,7 @@ export default function AmaniBackground({ className = '' }) {
         className="absolute"
         style={{
           left: SUN_LEFT,
-          top: `calc(${HORIZON_TOP} + 8px)`,
+          top: glintTop,
           transform: 'translate(-50%, -50%)',
           width: '70%',
           height: '1.5px',
@@ -79,10 +87,10 @@ export default function AmaniBackground({ className = '' }) {
         className="absolute rounded-full"
         style={{
           left: SUN_LEFT,
-          top: `calc(${HORIZON_TOP} + 8px)`,
+          top: glintTop,
           transform: 'translate(-50%, -50%)',
-          width: '90px',
-          height: '90px',
+          width: `${flarePx}px`,
+          height: `${flarePx}px`,
           background:
             'radial-gradient(circle, #fff 0, #fff 4%, rgba(255,225,195,.5) 14%, transparent 65%)',
         }}

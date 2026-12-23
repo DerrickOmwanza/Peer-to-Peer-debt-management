@@ -1,12 +1,16 @@
 /**
  * Screen: LOGIN — content order (top → bottom, all inside the dark zone):
- *   1. "or continue with" divider + method ICONS (phone / Google / Apple)
- *   2. Email + password fields (in the dark section, inside the globe)
- *   3. Log in button
- *   4. "New here? Sign up" + tiny Privacy · Terms at the very bottom
+ *   1. method ICONS (phone / Google / Apple)          — 48px
+ *   2. "or continue with" divider
+ *   3. Email field · Password field (52px) · Forgot password?
+ *   4. Log in button (48px)
+ *   5. "New here? Sign up"
+ *   6. Privacy · Terms (tiny, lowest)
  *
  * Email + password proves the account; a code sent to the linked mail
  * authorizes the session. The phone icon is passwordless (code only).
+ * Mobile spreads spare height evenly between groups (no scroll);
+ * desktop centers the block. Tap targets ≥44px everywhere.
  */
 
 import { useMemo, useState } from 'react';
@@ -87,15 +91,9 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
   ];
 
   return (
-    <div className="w-full">
-      {/* 1 — "or continue with" + method icons (top of the content) */}
-      <div className="flex items-center gap-4" aria-hidden="true">
-        <span className="h-px flex-1 bg-panel-line" />
-        <span className="text-[12px] text-panel-muted">or continue with</span>
-        <span className="h-px flex-1 bg-panel-line" />
-      </div>
-
-      <div className="mt-5 flex items-center justify-center gap-4">
+    <div className="flex h-full w-full flex-col justify-between lg:justify-center lg:gap-5">
+      {/* 1 — method icons (48px) */}
+      <div className="flex items-center justify-center gap-4">
         {methods.map(({ id, label, Icon, oauth }, i) => (
           <motion.div
             key={id}
@@ -122,75 +120,83 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
         ))}
       </div>
 
-      {/* 2–3 — email + password fields, then the Log in button */}
-      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
-        <Input
-          label="Email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={fieldErrors.email}
-          icon={<MailIcon />}
-          autoComplete="email"
-          inputMode="email"
-          placeholder="you@example.com"
-        />
-        <Input
-          label="Password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={fieldErrors.password}
-          icon={<PadlockIcon />}
-          eye
-          autoComplete="current-password"
-          placeholder="••••••••"
-        />
-
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={handleForgot}
-            className="cursor-pointer text-[13px] text-panel-muted transition-colors hover:text-violet-core"
-          >
-            Forgot password?
-          </button>
+      {/* 2–4 — divider, fields, forgot, button */}
+      <div>
+        <div className="flex items-center gap-4" aria-hidden="true">
+          <span className="h-px flex-1 bg-panel-line" />
+          <span className="text-[12px] text-panel-muted">or continue with</span>
+          <span className="h-px flex-1 bg-panel-line" />
         </div>
 
-        {formError && (
-          <p className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-[13px] text-danger" role="alert">
-            {formError}
-          </p>
-        )}
+        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3">
+          <Input
+            label="Email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+            icon={<MailIcon />}
+            autoComplete="email"
+            inputMode="email"
+            placeholder="you@example.com"
+          />
+          <Input
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.password}
+            icon={<PadlockIcon />}
+            eye
+            autoComplete="current-password"
+            placeholder="••••••••"
+          />
 
-        <div className="pt-1">
+          <div className="flex h-5 items-center justify-end">
+            <button
+              type="button"
+              onClick={handleForgot}
+              className="cursor-pointer text-[13px] text-panel-muted transition-colors hover:text-violet-core"
+            >
+              Forgot password?
+            </button>
+          </div>
+
+          {formError && (
+            <p className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-[13px] text-danger" role="alert">
+              {formError}
+            </p>
+          )}
+
           <Button type="submit" state={loading ? 'loading' : 'idle'}>
             {loading ? 'Signing in' : 'Log in'}
           </Button>
-        </div>
-      </form>
+        </form>
+      </div>
 
-      {/* 4 — lowest section: sign up, then the tiny legal line */}
-      <p className="mt-7 text-center text-[14px] text-panel-muted">
-        New here?{' '}
-        <button
-          type="button"
-          onClick={onSignup}
-          className="cursor-pointer font-semibold text-panel-ink underline-offset-4 transition-colors hover:text-violet-core hover:underline"
-        >
-          Sign up
-        </button>
-      </p>
+      {/* 5–6 — lowest section: sign up, then the tiny legal line */}
+      <div>
+        <p className="text-center text-[14px] text-panel-muted">
+          New here?{' '}
+          <button
+            type="button"
+            onClick={onSignup}
+            className="cursor-pointer font-semibold text-panel-ink underline-offset-4 transition-colors hover:text-violet-core hover:underline"
+          >
+            Sign up
+          </button>
+        </p>
 
-      <p className="mt-4 text-center text-[11px] text-panel-muted">
-        <a href="#privacy" className="transition-colors hover:text-panel-ink">
-          Privacy
-        </a>
-        <span className="mx-1.5">·</span>
-        <a href="#terms" className="transition-colors hover:text-panel-ink">
-          Terms
-        </a>
-      </p>
+        <p className="mt-3 text-center text-[11px] text-panel-muted">
+          <a href="#privacy" className="transition-colors hover:text-panel-ink">
+            Privacy
+          </a>
+          <span className="mx-1.5">·</span>
+          <a href="#terms" className="transition-colors hover:text-panel-ink">
+            Terms
+          </a>
+        </p>
+      </div>
     </div>
   );
 }

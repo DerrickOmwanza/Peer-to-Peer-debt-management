@@ -11,6 +11,20 @@ export const BREAKPOINTS = {
   wideMax: 2560, // content cap
 };
 
+/**
+ * AUTH LAYOUT — the horizon and the form are positioned from THE SAME values
+ * so they can never overlap at any screen size:
+ *   formTop = horizon(% of height) + glowBottom + clearance
+ *   glowBottom = glowOffset (glint sits below horizon) + flareRadius
+ */
+export const LAYOUT = {
+  desktopQuery: '(min-width: 1024px)',
+  horizon: { mobile: 18, desktop: 22 }, // % of viewport height
+  flare: { mobile: 56, desktop: 72 }, // sun glow diameter px
+  glowOffset: 8, // glint center sits this far below the horizon line
+  clearance: 32, // px of dark space between glow bottom and first content
+};
+
 export const BRAND = {
   name: 'Amani',
   promise: 'Money between people, handled in peace.',

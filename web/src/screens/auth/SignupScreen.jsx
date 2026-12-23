@@ -56,7 +56,7 @@ export default function SignupScreen({ onBack, onRegistered }) {
         <ArrowLeftIcon />
       </button>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
         <Input
           label="Full name"
           type="text"
