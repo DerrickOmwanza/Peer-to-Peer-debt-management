@@ -2,41 +2,30 @@
 
 /* ============================================================
    AMANI DESIGN TOKENS
-   Brand area: deep ink + drifting violet/indigo/cyan wave (both themes).
-   Form area: WHITE by default → ink surface in dark mode.
+   The horizon scene is always dark, and the form sits directly on it
+   (no card) — so form tokens are dark in BOTH system themes by design.
+   Amani is a dark-first brand; light mode flips nothing.
    ============================================================ */
 
 @theme {
   --font-sans: 'Sora', ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  /* Brand hues (constant across themes) */
+  /* Brand hues */
   --color-indigo-core: #4f46e5;
   --color-violet-core: #7c3aed;
   --color-cyan-core: #22b8cf;
   --color-ink: #07090f;
   --color-ink-soft: #0c1018;
 
-  /* Form panel — light by default */
-  --color-panel: #ffffff;
-  --color-panel-ink: #0f1222;
-  --color-panel-muted: #5a6478;
-  --color-panel-line: rgba(15, 18, 34, 0.12);
-  --color-panel-chip: rgba(15, 18, 34, 0.05);
+  /* Form tokens — always dark (the form lives on the planet's dark body) */
+  --color-panel: #0c1018;
+  --color-panel-ink: #f4f6fb;
+  --color-panel-muted: #9aa3b5;
+  --color-panel-line: rgba(255, 255, 255, 0.1);
+  --color-panel-chip: rgba(255, 255, 255, 0.06);
 
-  /* Status */
-  --color-danger: #e11d48;
-}
-
-/* Dark mode — only the form panel flips */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-panel: #0c1018;
-    --color-panel-ink: #f4f6fb;
-    --color-panel-muted: #9aa3b5;
-    --color-panel-line: rgba(255, 255, 255, 0.1);
-    --color-panel-chip: rgba(255, 255, 255, 0.06);
-    --color-danger: #fb7185;
-  }
+  /* Status (tuned for dark surfaces) */
+  --color-danger: #fb7185;
 }
 
 /* ============================================================
