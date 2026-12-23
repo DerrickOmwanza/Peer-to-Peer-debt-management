@@ -158,8 +158,8 @@ export default function App() {
       setFacePhase('processing');
       setTimeout(() => {
         setFacePhase('success');
-        setTimeout(() => setStep('home'), 900);
-      }, 650);
+        setTimeout(() => setStep('home'), 1100);
+      }, 1100);
     } catch (e) {
       if (e?.name === 'NotAllowedError') setStep('login'); // user dismissed the prompt
       else setFacePhase('failed');
@@ -183,8 +183,8 @@ export default function App() {
       setEnrollPhase('processing');
       setTimeout(() => {
         setEnrollPhase('success');
-        setTimeout(() => setStep('home'), 900);
-      }, 600);
+        setTimeout(() => setStep('home'), 1100);
+      }, 900);
     } catch (e) {
       if (e?.name === 'NotAllowedError') setStep('home');
       else setEnrollPhase('failed');

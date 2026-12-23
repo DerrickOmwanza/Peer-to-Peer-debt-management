@@ -12,13 +12,13 @@ import FaceIdScanner from './FaceIdScanner';
 import { biometricLabel } from '../../services/biometrics';
 
 const STATUS_TEXT = {
-  scanning: 'Hold still',
-  processing: 'Checking',
-  success: 'Verified',
+  scanning: 'Scanning',
+  processing: 'Processing',
+  success: 'Unlocked',
   failed: 'Not recognised',
 };
 
-export default function BiometricSheet({ kind = 'face', phase, onCancel, onRetry, onUsePassword, fallbackLabel = 'Use password' }) {
+export default function BiometricSheet({ kind = 'face', phase, speed = 1, onCancel, onRetry, onUsePassword, fallbackLabel = 'Use password' }) {
   const failed = phase === 'failed';
 
   return (
@@ -38,7 +38,7 @@ export default function BiometricSheet({ kind = 'face', phase, onCancel, onRetry
       </p>
 
       <div className="mx-auto mt-2 w-[210px]">
-        <FaceIdScanner phase={phase} />
+        <FaceIdScanner phase={phase} speed={speed} />
       </div>
 
       <p

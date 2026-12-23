@@ -1,8 +1,11 @@
 /**
  * DEV PREVIEW — /face-preview
- * Standalone Face ID animation review (before wiring into login).
+ * Standalone Face ID animation review (reference sequence, slow-motion able).
  * The generic mesh is NOT the user's face; no camera is used.
  * Real passkey auth arrives with the Step 3b backend (see biometrics.js).
+ *
+ * Preview timeline (scaled by the slow-motion toggle):
+ *   scanning 3.0s → processing 1.6s → success
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -16,7 +19,10 @@ import { computeAuthLayout } from '../../lib/constants';
 export default function FacePreview() {
   const [phase, setPhase] = useState('idle'); // idle | scanning | processing | success | failed
   const [info, setInfo] = useState('Checking this device…');
+  const [slowMo, setSlowMo] = useState(false);
+  const [runId, setRunId] = useState(0);
   const timers = useRef([]);
+  const speed = slowMo ? 0.3 : 1;
 
   const { w, h } = useWindowSize();
   const m = computeAuthLayout(w, h);
@@ -36,22 +42,29 @@ export default function FacePreview() {
     timers.current = [];
   };
 
-  const start = () => {
+  const start = (spd = speed) => {
     clearTimers();
+    setRunId((id) => id + 1);
     setPhase('scanning');
-    timers.current.push(setTimeout(() => setPhase('processing'), 1700));
-    timers.current.push(setTimeout(() => setPhase('success'), 2400));
+    timers.current.push(setTimeout(() => setPhase('processing'), 3000 / spd));
+    timers.current.push(setTimeout(() => setPhase('success'), 4600 / spd));
   };
 
   const simulateFailure = () => {
     clearTimers();
     setPhase('processing');
-    timers.current.push(setTimeout(() => setPhase('failed'), 500));
+    timers.current.push(setTimeout(() => setPhase('failed'), 500 / speed));
   };
 
   const cancel = () => {
     clearTimers();
     setPhase('idle');
+  };
+
+  const toggleSlowMo = () => {
+    const next = !slowMo;
+    setSlowMo(next);
+    if (phase !== 'idle') start(next ? 0.3 : 1); // restart cleanly at new speed
   };
 
   return (
@@ -73,7 +86,7 @@ export default function FacePreview() {
               </p>
               <button
                 type="button"
-                onClick={start}
+                onClick={() => start()}
                 className="mt-6 h-12 w-full cursor-pointer rounded-full bg-accent text-[15px] font-semibold text-accent-ink transition hover:brightness-110"
               >
                 Start scan
@@ -82,11 +95,12 @@ export default function FacePreview() {
             </div>
           ) : (
             <BiometricSheet
-              key="sheet"
+              key={`sheet-${runId}`}
               kind="face"
               phase={phase}
+              speed={speed}
               onCancel={cancel}
-              onRetry={start}
+              onRetry={() => start()}
               onUsePassword={cancel}
             />
           )}
@@ -94,14 +108,24 @@ export default function FacePreview() {
       </div>
 
       {/* Dev controls */}
-      <div className="fixed bottom-4 left-1/2 z-20 flex w-[min(94vw,560px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/70 px-4 py-3 backdrop-blur-xl">
+      <div className="fixed bottom-4 left-1/2 z-20 flex w-[min(94vw,620px)] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/70 px-4 py-3 backdrop-blur-xl">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
           Face ID Preview
         </span>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
-            onClick={start}
+            onClick={toggleSlowMo}
+            aria-pressed={slowMo}
+            className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              slowMo ? 'bg-accent text-accent-ink' : 'bg-white/10 text-white hover:bg-white/20'
+            }`}
+          >
+            Slow motion {slowMo ? 'ON' : 'OFF'}
+          </button>
+          <button
+            type="button"
+            onClick={() => start()}
             className="cursor-pointer rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
           >
             Replay success
