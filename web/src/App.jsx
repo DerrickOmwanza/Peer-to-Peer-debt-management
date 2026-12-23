@@ -16,13 +16,16 @@ import { AnimatePresence, motion } from 'framer-motion';
 import AuthLayout from './components/auth/AuthLayout';
 import SplashScreen from './screens/auth/SplashScreen';
 import LoginScreen from './screens/auth/LoginScreen';
+import WelcomeScreen from './screens/auth/WelcomeScreen';
 import SignupScreen from './screens/auth/SignupScreen';
+import PreferencesScreen from './screens/auth/PreferencesScreen';
 import InputScreen from './screens/auth/InputScreen';
 import CodeScreen from './screens/auth/CodeScreen';
 import CheckingScreen from './screens/auth/CheckingScreen';
 import SuccessScreen from './screens/auth/SuccessScreen';
 import HomeScreen from './screens/HomeScreen';
 import {
+  completeSignup,
   getSession,
   oauth,
   startEmail,
@@ -31,8 +34,10 @@ import {
 import BiometricSheet from './components/auth/BiometricSheet';
 import {
   detectBiometric,
+  getBioStyle,
   hasEnrolledOnDevice,
   registerBiometric,
+  setBioStyle as persistBioStyle,
   startBiometricLogin,
 } from './services/biometrics';
 import { LAST_USED_KEY, MOTION } from './lib/constants';
@@ -46,8 +51,19 @@ function rememberLastUsed(method) {
   }
 }
 
+/* First visit (no enrollment, never authed) → Welcome; otherwise Login. */
+function postSplashStep() {
+  try {
+    if (hasEnrolledOnDevice('face') || hasEnrolledOnDevice('fingerprint')) return 'login';
+    if (localStorage.getItem('amani.visited') === '1') return 'login';
+  } catch {
+    /* storage unavailable — treat as first visit */
+  }
+  return 'welcome';
+}
+
 export default function App() {
-  const [step, setStep] = useState(() => (shouldShowSplash() ? 'splash' : 'login'));
+  const [step, setStep] = useState(() => (shouldShowSplash() ? 'splash' : postSplashStep()));
   const [method, setMethod] = useState(null); // 'email' | 'phone' — for the code step
   const [identity, setIdentity] = useState('');
   const [errorCount, setErrorCount] = useState(0);
@@ -55,6 +71,9 @@ export default function App() {
   const [faceAttempt, setFaceAttempt] = useState(0);
   const [enrollAttempt, setEnrollAttempt] = useState(0);
   const [focusSignal, setFocusSignal] = useState(0); // bump → focus the email field
+  const [authMode, setAuthMode] = useState('login'); // 'signup' | 'login'
+  const [signupPayload, setSignupPayload] = useState(null);
+  const [bioStyle, setBioStyleState] = useState(() => getBioStyle());
 
   /* Auth session check runs in parallel with the splash —
      a valid session skips straight to home. */
@@ -73,7 +92,12 @@ export default function App() {
 
   const finishSplash = useCallback(() => {
     markSplashShown();
-    setStep((s) => (s === 'splash' ? 'login' : s));
+    setStep((s) => (s === 'splash' ? postSplashStep() : s));
+  }, []);
+
+  const changeBioStyle = useCallback((s) => {
+    persistBioStyle(s);
+    setBioStyleState(s);
   }, []);
 
   /* OAuth stub — straight to checking → success (providers arrive post-pilot) */
@@ -103,10 +127,13 @@ export default function App() {
     setStep('code');
   }, []);
 
-  /* signup: account created → email code */
-  const handleRegistered = useCallback(async (email, pilotCode) => {
-    setIdentity(email);
-    setMethod('email');
+  /* signup form submitted → phone code sent; payload rides along to
+     /auth/signup/complete after the code verifies. */
+  const handleSignupCodeSent = useCallback((payload, pilotCode) => {
+    setSignupPayload(payload);
+    setAuthMode('signup');
+    setIdentity(payload.phone);
+    setMethod('phone');
     setDevCode(pilotCode ?? null);
     setStep('code');
   }, []);
@@ -133,19 +160,24 @@ export default function App() {
     setStep('code');
   }, []);
 
-  /* code → checking → success | error (shake + clear on code) */
+  /* code → checking → success | error (shake + clear on code).
+     Sign-up mode completes the account creation instead of a plain sign-in. */
   const handleVerify = useCallback(
     async (code) => {
       setStep('checking');
       try {
-        await verifyCode(identity, method, code);
+        if (authMode === 'signup' && signupPayload) {
+          await completeSignup({ ...signupPayload, code });
+        } else {
+          await verifyCode(identity, method, code);
+        }
         setStep('success');
       } catch {
         setErrorCount((c) => c + 1);
         setStep('code');
       }
     },
-    [identity, method]
+    [identity, method, authMode, signupPayload]
   );
 
   /* Face ID sign-in: promise resolves true ONLY after the server has
@@ -153,7 +185,7 @@ export default function App() {
      (NotAllowedError), stop the animation and return to the password flow. */
   const faceAuthFactory = useCallback(
     () =>
-      startBiometricLogin('face')
+      startBiometricLogin(bioStyle)
         .then(() => true)
         .catch((e) => {
           if (e?.name === 'NotAllowedError') {
@@ -162,7 +194,7 @@ export default function App() {
           }
           return false;
         }),
-    []
+    [bioStyle]
   );
 
   const handleFaceId = useCallback(() => {
@@ -179,36 +211,54 @@ export default function App() {
   /* Enrollment (after first sign-in): create this device's passkey. */
   const enrollAuthFactory = useCallback(
     () =>
-      registerBiometric('face')
+      registerBiometric(bioStyle)
         .then(() => true)
         .catch((e) => {
-          if (e?.name === 'NotAllowedError') setStep('home');
+          if (e?.name === 'NotAllowedError') setStep(authMode === 'signup' ? 'prefs' : 'home');
           return false;
         }),
-    []
+    [bioStyle, authMode]
   );
 
-  const handleEnrollDone = useCallback(() => setStep('home'), []);
-  const handleEnrollCancel = useCallback(() => setStep('home'), []);
+  const afterEnroll = useCallback(() => {
+    setStep(authMode === 'signup' ? 'prefs' : 'home');
+  }, [authMode]);
+  const handleEnrollDone = afterEnroll;
+  const handleEnrollCancel = afterEnroll;
 
-  /* After the success screen: offer Face ID enrollment once (device supports
-     it and this browser hasn't enrolled yet), otherwise straight home. */
+  /* After the success screen: offer biometric enrollment once (device
+     supports it and this browser hasn't enrolled that style yet);
+     sign-ups then continue to the preference questions. */
   const handleSuccessNext = useCallback(async () => {
     try {
       const det = await detectBiometric();
-      if (det.platformAuthenticator && !hasEnrolledOnDevice('face')) {
+      if (det.platformAuthenticator && !hasEnrolledOnDevice(bioStyle)) {
         setEnrollAttempt((a) => a + 1);
         setStep('enroll');
         return;
       }
     } catch {
-      /* fall through to home */
+      /* fall through */
     }
-    setStep('home');
-  }, []);
+    setStep(authMode === 'signup' ? 'prefs' : 'home');
+  }, [authMode, bioStyle]);
 
   const renderStep = () => {
     switch (step) {
+      case 'welcome':
+        return (
+          <WelcomeScreen
+            key="welcome"
+            onSignup={() => {
+              setAuthMode('signup');
+              setStep('signup');
+            }}
+            onLogin={() => {
+              setAuthMode('login');
+              setStep('login');
+            }}
+          />
+        );
       case 'login':
         return (
           <LoginScreen
@@ -217,13 +267,16 @@ export default function App() {
             onLogin={handleLogin}
             onOAuth={handleOAuth}
             onPhone={handlePhone}
-            onSignup={() => setStep('signup')}
+            onSignup={() => {
+              setAuthMode('signup');
+              setStep('signup');
+            }}
             onForgot={handleForgot}
             onFaceId={handleFaceId}
           />
         );
       case 'signup':
-        return <SignupScreen key="signup" onBack={() => setStep('login')} onRegistered={handleRegistered} />;
+        return <SignupScreen key="signup" onBack={() => setStep('welcome')} onCodeSent={handleSignupCodeSent} />;
       case 'input':
         return <InputScreen key="input" method={method} onBack={() => setStep('login')} onSubmit={handlePhoneSubmitted} />;
       case 'code':
@@ -234,7 +287,7 @@ export default function App() {
             identity={identity}
             errorCount={errorCount}
             devCode={devCode}
-            onBack={() => setStep(method === 'phone' ? 'input' : 'login')}
+            onBack={() => setStep(signupPayload ? 'signup' : method === 'phone' ? 'input' : 'login')}
             onVerify={handleVerify}
           />
         );
@@ -246,6 +299,7 @@ export default function App() {
         return (
           <BiometricSheet
             key={`face-${faceAttempt}`}
+            style={bioStyle}
             authFactory={faceAuthFactory}
             onDone={handleFaceDone}
             onCancel={handleFaceCancel}
@@ -255,15 +309,20 @@ export default function App() {
         return (
           <BiometricSheet
             key={`enroll-${enrollAttempt}`}
+            style={bioStyle}
+            title="Unlock faster with biometrics?"
+            onStyleChange={changeBioStyle}
             authFactory={enrollAuthFactory}
             onDone={handleEnrollDone}
             onCancel={handleEnrollCancel}
           />
         );
+      case 'prefs':
+        return <PreferencesScreen key="prefs" onDone={() => setStep('home')} />;
       case 'home':
         return <HomeScreen key="home" />;
       default:
-        return <LoginScreen key="login" focusSignal={focusSignal} onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} onForgot={handleForgot} onFaceId={handleFaceId} />;
+        return <LoginScreen key="login" focusSignal={focusSignal} onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => { setAuthMode('signup'); setStep('signup'); }} onForgot={handleForgot} onFaceId={handleFaceId} />;
     }
   };
 

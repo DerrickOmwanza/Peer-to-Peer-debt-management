@@ -62,6 +62,23 @@ export function biometricLabel(kind = 'face') {
   return 'Fingerprint';
 }
 
+/** Chosen animation style ('face' | 'fingerprint'), persisted per device. */
+export function getBioStyle() {
+  try {
+    return localStorage.getItem('amani.bioStyle') === 'fingerprint' ? 'fingerprint' : 'face';
+  } catch {
+    return 'face';
+  }
+}
+
+export function setBioStyle(style) {
+  try {
+    localStorage.setItem('amani.bioStyle', style);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Has THIS browser enrolled a passkey for this kind before? */
 export function hasEnrolledOnDevice(kind = 'face') {
   try {

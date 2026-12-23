@@ -7,7 +7,7 @@ const { verifyToken } = require('../middleware/auth');
 router.get('/profile', verifyToken, async (req, res) => {
   try {
     const user = await pool.query(
-      'SELECT id, phone_number, full_name, email, wallet_balance, status, created_at FROM users WHERE id = $1',
+      'SELECT id, phone_number, full_name, email, wallet_balance, status, email_verified_at, role_preference, reminder_preference, created_at FROM users WHERE id = $1',
       [req.user.id]
     );
     

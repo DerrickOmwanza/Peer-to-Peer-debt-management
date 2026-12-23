@@ -54,9 +54,36 @@ export function storeSession(token, user) {
   try {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
+    localStorage.setItem('amani.visited', '1'); // returning-user routing
   } catch {
     /* storage unavailable — session lives for the tab only */
   }
+}
+
+/**
+ * Complete sign-up AFTER the phone code verifies.
+ * Server re-verifies the code, enforces one account per phone/email,
+ * hashes the password, records Terms consent, creates the account in
+ * pending_email state, sends the email verification link (completable
+ * later), and issues the session.
+ */
+export async function completeSignup({ full_name, phone, email, password, code }) {
+  const { data } = await api.post('/auth/signup/complete', {
+    full_name,
+    phone,
+    email,
+    password,
+    code,
+    terms_accepted: true,
+  });
+  storeSession(data.token, data.user);
+  return data.user;
+}
+
+/** Save the two sign-up preference answers (role, reminders). */
+export async function setPreferences(prefs) {
+  const { data } = await api.post('/auth/preferences', prefs);
+  return data;
 }
 
 export function getStoredSession() {

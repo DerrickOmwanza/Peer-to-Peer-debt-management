@@ -24,6 +24,7 @@ const {
 } = require('@simplewebauthn/server');
 const pool = require('../config/database');
 const { verifyToken } = require('../middleware/auth');
+const { rateLimited } = require('../services/rateLimit');
 
 const RP_NAME = 'Amani';
 
@@ -98,7 +99,7 @@ router.post('/register/options', verifyToken, async (req, res) => {
       authenticatorSelection: {
         authenticatorAttachment: 'platform', // built-in Face ID / fingerprint
         residentKey: 'preferred',
-        userVerification: 'preferred',
+        userVerification: 'required',
       },
       excludeCredentials: existing.rows.map((c) => ({
         id: c.credential_id,
@@ -127,7 +128,7 @@ router.post('/register/verify', verifyToken, async (req, res) => {
       expectedChallenge: challenge,
       expectedOrigin: origin,
       expectedRPID: rpID,
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
 
     if (!verification.verified || !verification.registrationInfo) {
@@ -163,7 +164,7 @@ router.post('/authenticate/options', async (req, res) => {
     const { rpID } = rpFromRequest(req);
     const options = await generateAuthenticationOptions({
       rpID,
-      userVerification: 'preferred',
+      userVerification: 'required',
       // allowCredentials omitted → discoverable credentials (any enrolled
       // account on this device can sign in; server identifies the user).
     });
@@ -177,6 +178,9 @@ router.post('/authenticate/options', async (req, res) => {
 
 router.post('/authenticate/verify', async (req, res) => {
   try {
+    if (await rateLimited(`wa:${req.ip}`, 10, 300)) {
+      return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+    }
     const { response } = req.body;
     const challenge = await takeChallenge('login');
     if (!challenge) return res.status(400).json({ error: 'Challenge expired. Try again.' });
@@ -197,7 +201,7 @@ router.post('/authenticate/verify', async (req, res) => {
         publicKey: Buffer.from(cred.public_key, 'base64url'),
         counter: Number(cred.counter),
       },
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
 
     if (!verification.verified) {

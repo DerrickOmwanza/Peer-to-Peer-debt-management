@@ -39,6 +39,7 @@ const GLOBALS = new Set([
   'String', 'Number', 'Boolean', 'Error', 'Promise', 'Object', 'Array',
   'Map', 'Set', 'Date', 'JSON', 'Math', 'RegExp',
   'Uint8Array', 'Uint16Array', 'ArrayBuffer', 'Uint8ClampedArray',
+  'Intl', 'NumberFormat',
 ]);
 
 let problems = 0;

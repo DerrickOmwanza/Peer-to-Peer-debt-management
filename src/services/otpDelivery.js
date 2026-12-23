@@ -23,8 +23,17 @@ const EMAIL_CONFIGURED = (() => {
 
 const SMS_CONFIGURED = Boolean(process.env.AT_API_KEY && process.env.AT_USERNAME);
 
+/**
+ * Pilot code exposure — DEVELOPMENT ONLY, by construction.
+ * Even if AUTH_DEV_EXPOSE_CODE=true is set in production env vars, this
+ * returns false whenever NODE_ENV=production (Vercel production sets it).
+ * The on-screen pilot code can therefore never be enabled in production.
+ */
 function exposeDevCode() {
-  return process.env.AUTH_DEV_EXPOSE_CODE === 'true';
+  return (
+    process.env.AUTH_DEV_EXPOSE_CODE === 'true' &&
+    process.env.NODE_ENV !== 'production'
+  );
 }
 
 /* ---------------- Email ---------------- */
@@ -116,4 +125,30 @@ async function deliverCode(method, identity, code) {
   };
 }
 
-module.exports = { deliverCode, EMAIL_CONFIGURED, SMS_CONFIGURED, exposeDevCode };
+/* ---------------- Email verification link (completable later) ---------------- */
+
+async function sendVerificationEmail(identity, link) {
+  if (!EMAIL_CONFIGURED) {
+    console.log(`[OTP] Email not configured — verification link for ${identity}: ${link}`);
+    return false;
+  }
+  try {
+    await getTransporter().sendMail({
+      from: `"Amani" <${process.env.EMAIL_USER}>`,
+      to: identity,
+      subject: 'Verify your Amani email',
+      text: `Welcome to Amani. Verify your email: ${link} (valid 7 days). Your phone is already verified — you can sign in now and verify this email later.`,
+      html: `<p>Welcome to <strong>Amani</strong>.</p>
+             <p>Your phone number is verified. Confirm this email whenever it suits you:</p>
+             <p><a href="${link}" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#5ED6C1;color:#06211C;font-weight:600;text-decoration:none">Verify my email</a></p>
+             <p style="color:#6B7280">Link valid 7 days. If you didn't create an Amani account, ignore this email.</p>`,
+    });
+    console.log(`[OTP] Verification email sent to ${identity}`);
+    return true;
+  } catch (err) {
+    console.error(`[OTP] Verification email failed for ${identity}:`, err.message);
+    return false;
+  }
+}
+
+module.exports = { deliverCode, sendVerificationEmail, EMAIL_CONFIGURED, SMS_CONFIGURED, exposeDevCode };

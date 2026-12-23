@@ -5,7 +5,9 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
-const { deliverCode } = require('../services/otpDelivery');
+const { deliverCode, sendVerificationEmail } = require('../services/otpDelivery');
+const { rateLimited } = require('../services/rateLimit');
+const { verifyToken } = require('../middleware/auth');
 
 /* ============================================================
    PASSWORDLESS AUTH (Amani)
@@ -113,6 +115,36 @@ router.post('/email/start', async (req, res) => {
 });
 
 /**
+ * consumeOtp — shared one-time-code check (expiry, attempt cap, consume).
+ * Used by /verify (sign-in) and /signup/complete (account activation).
+ */
+async function consumeOtp(identity, method, code) {
+  const row = (
+    await pool.query(
+      `SELECT * FROM verification_codes
+       WHERE identity = $1 AND method = $2 AND consumed_at IS NULL AND expires_at > NOW()
+       ORDER BY created_at DESC LIMIT 1`,
+      [identity, method]
+    )
+  ).rows[0];
+
+  if (!row) return { status: 400, error: 'Code expired. Request a new one.' };
+
+  if (row.attempts >= OTP_MAX_ATTEMPTS) {
+    await pool.query('UPDATE verification_codes SET consumed_at = NOW() WHERE id = $1', [row.id]);
+    return { status: 429, error: 'Too many attempts. Request a new code.' };
+  }
+
+  if (sha256(code) !== row.code_hash) {
+    await pool.query('UPDATE verification_codes SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+    return { status: 401, error: 'Wrong code. Try again.' };
+  }
+
+  await pool.query('UPDATE verification_codes SET consumed_at = NOW() WHERE id = $1', [row.id]);
+  return { ok: true };
+}
+
+/**
  * POST /auth/verify — { identity, method, code }
  * Verifies the code, signs in an existing user OR creates the account.
  * Returns the same { token, user } shape as /login.
@@ -127,32 +159,12 @@ router.post('/verify', async (req, res) => {
     const normalizedIdentity =
       method === 'phone' ? `+${String(identity).replace(/\D/g, '')}` : String(identity).trim().toLowerCase();
 
-    // Latest unconsumed, unexpired code for this identity
-    const codeRow = (
-      await pool.query(
-        `SELECT * FROM verification_codes
-         WHERE identity = $1 AND method = $2 AND consumed_at IS NULL AND expires_at > NOW()
-         ORDER BY created_at DESC LIMIT 1`,
-        [normalizedIdentity, method]
-      )
-    ).rows[0];
-
-    if (!codeRow) {
-      return res.status(400).json({ error: 'Code expired. Request a new one.' });
+    if (await rateLimited(`verify:${normalizedIdentity}:${req.ip}`, 10, 300)) {
+      return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
     }
 
-    if (codeRow.attempts >= OTP_MAX_ATTEMPTS) {
-      await pool.query('UPDATE verification_codes SET consumed_at = NOW() WHERE id = $1', [codeRow.id]);
-      return res.status(429).json({ error: 'Too many attempts. Request a new code.' });
-    }
-
-    if (sha256(code) !== codeRow.code_hash) {
-      await pool.query('UPDATE verification_codes SET attempts = attempts + 1 WHERE id = $1', [codeRow.id]);
-      return res.status(401).json({ error: 'Wrong code. Try again.' });
-    }
-
-    // Success — consume the code
-    await pool.query('UPDATE verification_codes SET consumed_at = NOW() WHERE id = $1', [codeRow.id]);
+    const otp = await consumeOtp(normalizedIdentity, method, code);
+    if (!otp.ok) return res.status(otp.status).json({ error: otp.error });
 
     // Sign in if the user exists, create the account if they don't
     let user =
@@ -194,6 +206,156 @@ router.post('/verify', async (req, res) => {
   } catch (err) {
     console.error('[auth/verify]', err);
     res.status(500).json({ error: 'Verification failed' });
+  }
+});
+
+/**
+ * POST /auth/signup/complete — phone-verified account activation.
+ * Body: { full_name, phone, email, password, code, terms_accepted }
+ * The phone one-time code is verified FIRST; only then is the account
+ * created (password bcrypt-hashed, terms timestamped). An email
+ * verification link is sent and can be completed later — the user can
+ * sign in immediately because the PHONE is the verified identity.
+ * One account per phone and per email (409 on duplicates).
+ */
+router.post('/signup/complete', async (req, res) => {
+  try {
+    const { full_name, phone, email, password, code, terms_accepted } = req.body;
+
+    if (!full_name?.trim() || !phone || !email || !password || !code) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+    if (terms_accepted !== true) {
+      return res.status(400).json({ error: 'Please accept the Terms and Privacy Policy.' });
+    }
+    if (String(password).length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    }
+
+    const normalizedPhone = normalizePhoneNumber(phone);
+    if (!/^\+254[17]\d{8}$/.test(normalizedPhone)) {
+      return res.status(400).json({ error: 'Enter a valid Kenyan phone number.' });
+    }
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+
+    if (await rateLimited(`signup:${normalizedPhone}:${req.ip}`, 5, 300)) {
+      return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+    }
+
+    const dup = (
+      await pool.query('SELECT phone_number, email FROM users WHERE phone_number = $1 OR LOWER(email) = $2', [
+        normalizedPhone,
+        cleanEmail,
+      ])
+    ).rows[0];
+    if (dup) {
+      return res.status(409).json({
+        error:
+          dup.phone_number === normalizedPhone
+            ? 'An account with this phone number already exists. Log in instead.'
+            : 'An account with this email already exists. Log in instead.',
+      });
+    }
+
+    const otp = await consumeOtp(normalizedPhone, 'phone', code);
+    if (!otp.ok) return res.status(otp.status).json({ error: otp.error });
+
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const user = (
+      await pool.query(
+        `INSERT INTO users (id, phone_number, full_name, email, password_hash, wallet_balance, status, terms_accepted_at)
+         VALUES ($1, $2, $3, $4, $5, 0, 'pending_email', NOW()) RETURNING *`,
+        [uuidv4(), normalizedPhone, full_name.trim(), cleanEmail, passwordHash]
+      )
+    ).rows[0];
+
+    const base = `${req.protocol}://${req.get('host')}`;
+    const verifyTokenEmail = jwt.sign(
+      { id: user.id, purpose: 'email-verify' },
+      process.env.JWT_SECRET || 'secret',
+      { expiresIn: '7d' }
+    );
+    const emailSent = await sendVerificationEmail(
+      cleanEmail,
+      `${base}/api/auth/email-verify?token=${verifyTokenEmail}`
+    );
+
+    res.status(201).json({
+      message: 'Account created',
+      token: otpTokenFor(user),
+      user: publicUser(user),
+      emailVerificationSent: emailSent,
+    });
+  } catch (err) {
+    console.error('[auth/signup/complete]', err);
+    res.status(500).json({ error: 'Sign up failed' });
+  }
+});
+
+/** GET /auth/email-verify?token=… — completes email verification (later is fine). */
+router.get('/email-verify', async (req, res) => {
+  const page = (title, body, ok) =>
+    res.status(ok ? 200 : 400).type('html').send(
+      `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+        `<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#070608;color:#F2F5F4;font-family:system-ui,sans-serif">` +
+        `<div style="text-align:center;padding:24px"><h1 style="font-size:20px;margin:0 0 8px">Amani</h1><p style="color:#8D9A9C;margin:0">${body}</p></div></body>`
+    );
+
+  try {
+    const decoded = jwt.verify(req.query.token || '', process.env.JWT_SECRET || 'secret');
+    if (decoded.purpose !== 'email-verify') throw new Error('bad purpose');
+    await pool.query(
+      `UPDATE users SET email_verified_at = NOW(), status = 'active' WHERE id = $1`,
+      [decoded.id]
+    );
+    return page('ok', 'Your email is verified. You can close this tab and return to Amani.', true);
+  } catch {
+    return page('bad', 'This link is invalid or has expired. Sign in and request a new one.', false);
+  }
+});
+
+/** POST /auth/email-verification/resend (auth) — send the verification link again. */
+router.post('/email-verification/resend', verifyToken, async (req, res) => {
+  try {
+    const user = (await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id])).rows[0];
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (user.email_verified_at) return res.json({ alreadyVerified: true });
+
+    const base = `${req.protocol}://${req.get('host')}`;
+    const token = jwt.sign(
+      { id: user.id, purpose: 'email-verify' },
+      process.env.JWT_SECRET || 'secret',
+      { expiresIn: '7d' }
+    );
+    const sent = await sendVerificationEmail(user.email, `${base}/api/auth/email-verify?token=${token}`);
+    res.json({ sent });
+  } catch (err) {
+    console.error('[auth/email-verification/resend]', err);
+    res.status(500).json({ error: 'Could not resend verification email' });
+  }
+});
+
+/** POST /auth/preferences (auth) — { role, reminders } from the sign-up questions. */
+router.post('/preferences', verifyToken, async (req, res) => {
+  try {
+    const { role, reminders } = req.body;
+    const roles = [null, 'lend', 'borrow', 'both'];
+    const reminderOpts = [null, 'sms', 'email', 'none'];
+    if (!roles.includes(role ?? null) || !reminderOpts.includes(reminders ?? null)) {
+      return res.status(400).json({ error: 'Invalid preferences' });
+    }
+    await pool.query('UPDATE users SET role_preference = $1, reminder_preference = $2 WHERE id = $3', [
+      role || null,
+      reminders || null,
+      req.user.id,
+    ]);
+    res.json({ saved: true });
+  } catch (err) {
+    console.error('[auth/preferences]', err);
+    res.status(500).json({ error: 'Could not save preferences' });
   }
 });
 
@@ -288,6 +450,10 @@ router.post('/login', async (req, res) => {
     
     if (!email || !password) {
       return res.status(400).json({ error: 'Missing email or password' });
+    }
+
+    if (await rateLimited(`login:${String(email).trim().toLowerCase()}:${req.ip}`, 8, 300)) {
+      return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
     }
     
     const user = await pool.query('SELECT * FROM users WHERE email = $1', [email]);

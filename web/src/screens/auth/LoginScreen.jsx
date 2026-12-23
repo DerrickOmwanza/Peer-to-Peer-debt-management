@@ -22,10 +22,20 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { AppleIcon, GoogleIcon, MailIcon, PadlockIcon, PhoneIcon } from '../../components/ui/icons';
 import { loginWithPassword, startEmail, validateEmail } from '../../services/authService';
-import { detectBiometric, hasEnrolledOnDevice } from '../../services/biometrics';
+import { biometricLabel, detectBiometric, getBioStyle, hasEnrolledOnDevice } from '../../services/biometrics';
 import { isAppleDevice } from '../../lib/device';
 import useWindowSize from '../../lib/useWindowSize';
 import { LAST_USED_KEY, MOTION, computeAuthLayout } from '../../lib/constants';
+
+/** Mini fingerprint glyph (concentric ridge arcs). */
+function FingerprintGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 12a5 5 0 0 1 10 0v2.5c0 2-.3 4-1 5.5M10 12a2 2 0 0 1 4 0v4c0 1.8-.2 3.4-.8 5M12 12v6.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M4.5 10.5A7.5 7.5 0 0 1 19 9c.3 1 .5 2 .5 3M7.5 20.5c.8-1.6 1.2-3.4 1.2-5.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 /** Mini face-scan glyph for the Face ID button (corner brackets + dot). */
 function FaceGlyph() {
@@ -68,18 +78,21 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
     ? 'justify-between' // short phones (incl. SE): proven distribution
     : 'justify-start lg:justify-center'; // else: top-anchored column / desktop centered
 
-  /* Face ID button: only when this device supports a platform authenticator
-     AND a passkey was enrolled on this browser before. */
+  /* Biometrics-first for enrolled devices: the primary "Unlock" button leads,
+     "Use password" reveals the form. New/unenrolled devices get the normal
+     form immediately (no flash: initial state reads the enrollment flag). */
+  const bioKind = useMemo(() => getBioStyle(), []);
+  const [showPassword, setShowPassword] = useState(() => !hasEnrolledOnDevice(getBioStyle()));
   const [faceAvailable, setFaceAvailable] = useState(false);
   useEffect(() => {
     let alive = true;
     detectBiometric().then((r) => {
-      if (alive && r.platformAuthenticator && hasEnrolledOnDevice('face')) setFaceAvailable(true);
+      if (alive && r.platformAuthenticator && hasEnrolledOnDevice(bioKind)) setFaceAvailable(true);
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [bioKind]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -132,9 +145,36 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
       : []),
   ];
 
+  const biometricFirst = faceAvailable && !showPassword;
+
   return (
     <div className={`flex h-full w-full flex-col ${rootJustify}`}>
+      {/* Returning enrolled device: unlock first, password on request */}
+      {biometricFirst && (
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={onFaceId}
+            className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-[14px] bg-accent font-semibold text-accent-ink transition hover:brightness-110"
+            style={{ height: 'var(--amani-btn-h, 48px)', fontSize: 'var(--amani-input-font, 15px)' }}
+          >
+            {bioKind === 'fingerprint' ? <FingerprintGlyph /> : <FaceGlyph />}
+            Unlock with {biometricLabel(bioKind)}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPassword(true)}
+            className="w-full cursor-pointer text-center text-panel-muted transition-colors hover:text-accent"
+            style={{ fontSize: 'var(--amani-sub-font, 13px)' }}
+          >
+            Use password
+          </button>
+        </div>
+      )}
+
       {/* 1 — method icons */}
+      {!biometricFirst && (
+      <>
       <div className="flex items-center justify-center gap-4">
         {methods.map(({ id, label, Icon, oauth }, i) => (
           <motion.div
@@ -224,19 +264,22 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
             {loading ? 'Signing in' : 'Log in'}
           </Button>
 
-          {faceAvailable && (
+          {faceAvailable && showPassword && (
             <button
               type="button"
               onClick={onFaceId}
               className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-[14px] border border-panel-line bg-white/[0.04] font-medium text-panel-ink transition hover:border-accent/60"
               style={{ height: 'var(--amani-btn-h, 48px)', fontSize: 'var(--amani-sub-font, 14px)' }}
             >
-              <FaceGlyph />
-              Continue with Face ID
+              {bioKind === 'fingerprint' ? <FingerprintGlyph /> : <FaceGlyph />}
+              Continue with {biometricLabel(bioKind)}
             </button>
           )}
         </form>
       </div>
+
+      </>
+      )}
 
       {/* 5–6 — lowest section: sign up, then the tiny legal line */}
       <div style={{ marginTop: 'var(--amani-gap-sectb)' }}>

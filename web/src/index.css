@@ -131,6 +131,51 @@ body {
   color: #f2f5f4;
 }
 
+/* Fingerprint card (from amani-fingerprint.html) — same shell, .fpd */
+.fpd {
+  width: 300px;
+  max-width: 92vw;
+  border-radius: 32px;
+  background: rgba(11, 16, 18, 0.93);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: center;
+  padding: 10px 0 14px;
+  transform: scale(0.15);
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1),
+    opacity 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+.fpd.on {
+  transform: none;
+  opacity: 1;
+}
+.fpd canvas {
+  width: min(280px, 80vw);
+  height: auto;
+  aspect-ratio: 1;
+  display: block;
+  margin: 0 auto;
+}
+.fpd p {
+  margin: 0;
+  height: 24px;
+  color: #f2f5f4;
+  font-size: 14px;
+}
+.fpd button {
+  border: 0;
+  background: none;
+  color: #8d9a9c;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 99px;
+}
+.fpd button:hover {
+  color: #f2f5f4;
+}
+
 /* Respect reduced motion — all ambient loops stop */
 @media (prefers-reduced-motion: reduce) {
   *,
