@@ -2,6 +2,7 @@ import { StrictMode, Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.jsx';
+import FacePreview from './screens/dev/FacePreview.jsx';
 
 /* ------------------------------------------------------------------
  * Diagnostics: if anything fails at runtime, show the error ON SCREEN
@@ -61,10 +62,15 @@ class ErrorBoundary extends Component {
   }
 }
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>
-);
+// Dev preview route — standalone Face ID animation review
+if (window.location.pathname === '/face-preview') {
+  createRoot(document.getElementById('root')).render(<FacePreview />);
+} else {
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </StrictMode>
+  );
+}
