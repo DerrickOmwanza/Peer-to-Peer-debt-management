@@ -1,8 +1,12 @@
 /**
- * Screen: LOGIN
- * Email + password → code to the linked mail → authorized.
- * Below the button: divider "or continue with" → method ICONS
- * (phone = passwordless code, Google, Apple) → "New here? Sign up".
+ * Screen: LOGIN — content order (top → bottom, all inside the dark zone):
+ *   1. "or continue with" divider + method ICONS (phone / Google / Apple)
+ *   2. Email + password fields (in the dark section, inside the globe)
+ *   3. Log in button
+ *   4. "New here? Sign up" + tiny Privacy · Terms at the very bottom
+ *
+ * Email + password proves the account; a code sent to the linked mail
+ * authorizes the session. The phone icon is passwordless (code only).
  */
 
 import { useMemo, useState } from 'react';
@@ -22,12 +26,14 @@ function readLastUsed() {
   }
 }
 
-export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPhone, onSignup, onForgot }) {
+export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onForgot }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
+  const reduce = useReducedMotion();
+  const lastUsed = useMemo(readLastUsed, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -72,8 +78,6 @@ export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPho
     }
   };
 
-  const lastUsed = useMemo(readLastUsed, []);
-
   const methods = [
     { id: 'phone', label: 'Continue with phone', Icon: PhoneIcon, oauth: false },
     { id: 'google', label: 'Continue with Google', Icon: GoogleIcon, oauth: true },
@@ -82,11 +86,44 @@ export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPho
       : []),
   ];
 
-  const reduce = useReducedMotion();
-
   return (
     <div className="w-full">
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      {/* 1 — "or continue with" + method icons (top of the content) */}
+      <div className="flex items-center gap-4" aria-hidden="true">
+        <span className="h-px flex-1 bg-panel-line" />
+        <span className="text-[12px] text-panel-muted">or continue with</span>
+        <span className="h-px flex-1 bg-panel-line" />
+      </div>
+
+      <div className="mt-5 flex items-center justify-center gap-4">
+        {methods.map(({ id, label, Icon, oauth }, i) => (
+          <motion.div
+            key={id}
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * MOTION.buttonStagger, duration: 0.3 }}
+          >
+            <button
+              type="button"
+              aria-label={label}
+              title={id === 'phone' ? label : `${label.replace('Continue with ', '')} — coming soon`}
+              onClick={() => (oauth ? onOAuth(id) : onPhone())}
+              className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-panel-line bg-white/[0.04] text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
+            >
+              <Icon />
+              {lastUsed === id && (
+                <span
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-cyan-core ring-2 ring-ink"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          </motion.div>
+        ))}
+      </div>
+
+      {/* 2–3 — email + password fields, then the Log in button */}
+      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
         <Input
           label="Email"
           type="email"
@@ -133,41 +170,7 @@ export default function LoginScreen({ entranceDelay = 0, onLogin, onOAuth, onPho
         </div>
       </form>
 
-      {/* Divider */}
-      <div className="mt-7 flex items-center gap-4" aria-hidden="true">
-        <span className="h-px flex-1 bg-panel-line" />
-        <span className="text-[12px] text-panel-muted">or continue with</span>
-        <span className="h-px flex-1 bg-panel-line" />
-      </div>
-
-      {/* Method icons — stagger in after the splash (2200ms) */}
-      <div className="mt-5 flex items-center justify-center gap-4">
-        {methods.map(({ id, label, Icon, oauth }, i) => (
-          <motion.div
-            key={id}
-            initial={reduce || entranceDelay === 0 ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: entranceDelay + i * MOTION.buttonStagger, duration: 0.3 }}
-          >
-            <button
-              type="button"
-              aria-label={label}
-              title={id === 'phone' ? label : `${label.replace('Continue with ', '')} — coming soon`}
-              onClick={() => (oauth ? onOAuth(id) : onPhone())}
-              className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-panel-line bg-panel/50 text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
-            >
-              <Icon />
-              {lastUsed === id && (
-                <span
-                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-cyan-core ring-2 ring-panel"
-                  aria-hidden="true"
-                />
-              )}
-            </button>
-          </motion.div>
-        ))}
-      </div>
-
+      {/* 4 — lowest section: sign up, then the tiny legal line */}
       <p className="mt-7 text-center text-[14px] text-panel-muted">
         New here?{' '}
         <button

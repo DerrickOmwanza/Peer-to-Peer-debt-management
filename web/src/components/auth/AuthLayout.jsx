@@ -20,8 +20,10 @@ export default function AuthLayout({ children }) {
       </div>
 
       {/* Form content sits directly on the planet's dark body — no card.
-          Vertically centered; the horizon + glint stay visible above it. */}
-      <div className="relative z-10 flex min-h-[100dvh] items-center justify-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-28 sm:px-6">
+          It starts BELOW the horizon (35dvh ≈ just under the 32% crest) so
+          every word lives in the dark zone and never clashes with the light.
+          The page scrolls gracefully on short screens. */}
+      <div className="relative z-10 flex min-h-[100dvh] justify-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[35dvh] sm:px-6">
         <div className="w-full max-w-[420px]">{children}</div>
       </div>
     </div>

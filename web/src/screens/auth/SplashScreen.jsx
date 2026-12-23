@@ -1,7 +1,7 @@
 /**
- * Screen: SPLASH — the mark's birth (under 2.4s, once per session on web /
- * every cold start standalone). Rendered as an OVERLAY above the mounted
- * login, so its ending melts into the page with no layout jump.
+ * Screen: SPLASH — its own full window (under 2.4s, once per session on web /
+ * every cold start standalone). The app opens HERE first: a dark horizon
+ * screen where the brand is born, then hands over to login.
  *
  * Choreography — ONE motion story:
  *   0.3s   the Summit draws itself (legs + floating crossbar, pathLength)
@@ -9,9 +9,8 @@
  *          is mirror-symmetric, so it lands exactly as it started
  *   1.35s  "MANI" spans out letter by letter beside it → AMANI
  *   1.95s  the whole lockup glides to the top-left corner and shrinks to
- *          header size as the overlay fades — login's identical brand row
- *          is already there beneath it
- *   2.2s   the login controls stagger in (LoginScreen entranceDelay)
+ *          header size as this screen fades — login's identical brand row
+ *          is at the same spot, so the handover is seamless
  *
  * Tap anywhere to skip. Reduced motion: a 300ms crossfade.
  *
@@ -23,7 +22,8 @@ import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
 import { MARK_PATHS, MARK_PARTS, MarkGradient, MARK_STROKE } from '../../components/brand/Logo';
-import { SPLASH } from '../../lib/constants';
+import AmaniBackground from '../../components/brand/AmaniBackground';
+import { BRAND, SPLASH } from '../../lib/constants';
 
 /* Header lockup geometry (AuthLayout brandRow): mark 34px, pads 20px (top-left,
    mobile) / 32px + 28px (sm+). The splash lockup is the same lockup at 84px,
@@ -84,13 +84,16 @@ export default function SplashScreen({ onFinish }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 cursor-pointer"
+      className="fixed inset-0 z-50 cursor-pointer overflow-hidden bg-ink"
       onClick={onFinish}
       aria-hidden="true"
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.3 } }}
     >
-      {/* Black reveals the ink base (0–300ms) */}
+      {/* The splash's own window: the horizon scene lives here too */}
+      <AmaniBackground />
+
+      {/* Black reveals the scene (0–300ms) */}
       <motion.div
         className="absolute inset-0"
         style={{ background: '#000000' }}
