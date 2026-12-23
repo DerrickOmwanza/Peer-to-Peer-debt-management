@@ -25,6 +25,7 @@ export default function Input({
   autoComplete,
   placeholder,
   autoFocus = false,
+  inputRef,
 }) {
   const id = `amani-${label.replace(/\s+/g, '-').toLowerCase()}`;
   const [show, setShow] = useState(false);
@@ -53,6 +54,7 @@ export default function Input({
             </span>
           )}
           <input
+            ref={inputRef}
             id={id}
             type={effectiveType}
             value={value}

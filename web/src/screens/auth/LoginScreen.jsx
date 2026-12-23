@@ -16,7 +16,7 @@
  * the account; a code to the linked mail authorizes the session.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
@@ -47,7 +47,7 @@ function readLastUsed() {
   }
 }
 
-export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onForgot, onFaceId }) {
+export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onForgot, onFaceId, focusSignal = 0 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -55,6 +55,12 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
   const [loading, setLoading] = useState(false);
   const reduce = useReducedMotion();
   const lastUsed = useMemo(readLastUsed, []);
+  const emailRef = useRef(null);
+
+  /* Returning from a cancelled biometric sheet → focus the email field. */
+  useEffect(() => {
+    if (focusSignal > 0) emailRef.current?.focus({ preventScroll: true });
+  }, [focusSignal]);
 
   const { w, h } = useWindowSize();
   const m = computeAuthLayout(w, h);
@@ -176,6 +182,7 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
           <Input
             label="Email"
             type="email"
+            inputRef={emailRef}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             error={fieldErrors.email}

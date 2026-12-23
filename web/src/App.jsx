@@ -52,10 +52,9 @@ export default function App() {
   const [identity, setIdentity] = useState('');
   const [errorCount, setErrorCount] = useState(0);
   const [devCode, setDevCode] = useState(null);
-  const [facePhase, setFacePhase] = useState('scanning');
   const [faceAttempt, setFaceAttempt] = useState(0);
-  const [enrollPhase, setEnrollPhase] = useState('scanning');
   const [enrollAttempt, setEnrollAttempt] = useState(0);
+  const [focusSignal, setFocusSignal] = useState(0); // bump → focus the email field
 
   /* Auth session check runs in parallel with the splash —
      a valid session skips straight to home. */
@@ -149,51 +148,48 @@ export default function App() {
     [identity, method]
   );
 
-  /* Face ID sign-in: the OS prompt appears over the scanning animation;
-     the server verdict (signature check) decides. Success → home. */
-  const runFaceAuth = useCallback(async () => {
-    setFacePhase('scanning');
-    try {
-      await startBiometricLogin('face');
-      setFacePhase('processing');
-      setTimeout(() => {
-        setFacePhase('success');
-        setTimeout(() => setStep('home'), 1100);
-      }, 1100);
-    } catch (e) {
-      if (e?.name === 'NotAllowedError') setStep('login'); // user dismissed the prompt
-      else setFacePhase('failed');
-    }
-  }, []);
+  /* Face ID sign-in: promise resolves true ONLY after the server has
+     verified the passkey signature. If the user dismisses the OS prompt
+     (NotAllowedError), stop the animation and return to the password flow. */
+  const faceAuthFactory = useCallback(
+    () =>
+      startBiometricLogin('face')
+        .then(() => true)
+        .catch((e) => {
+          if (e?.name === 'NotAllowedError') {
+            setStep('login');
+            setFocusSignal((s) => s + 1);
+          }
+          return false;
+        }),
+    []
+  );
 
   const handleFaceId = useCallback(() => {
     setFaceAttempt((a) => a + 1);
     setStep('face');
   }, []);
 
-  useEffect(() => {
-    if (step === 'face') runFaceAuth();
-  }, [step, faceAttempt, runFaceAuth]);
-
-  /* Enrollment (after first sign-in): create this device's passkey. */
-  const runEnroll = useCallback(async () => {
-    setEnrollPhase('scanning');
-    try {
-      await registerBiometric('face');
-      setEnrollPhase('processing');
-      setTimeout(() => {
-        setEnrollPhase('success');
-        setTimeout(() => setStep('home'), 1100);
-      }, 900);
-    } catch (e) {
-      if (e?.name === 'NotAllowedError') setStep('home');
-      else setEnrollPhase('failed');
-    }
+  const handleFaceDone = useCallback(() => setStep('home'), []);
+  const handleFaceCancel = useCallback(() => {
+    setStep('login');
+    setFocusSignal((s) => s + 1);
   }, []);
 
-  useEffect(() => {
-    if (step === 'enroll') runEnroll();
-  }, [step, enrollAttempt, runEnroll]);
+  /* Enrollment (after first sign-in): create this device's passkey. */
+  const enrollAuthFactory = useCallback(
+    () =>
+      registerBiometric('face')
+        .then(() => true)
+        .catch((e) => {
+          if (e?.name === 'NotAllowedError') setStep('home');
+          return false;
+        }),
+    []
+  );
+
+  const handleEnrollDone = useCallback(() => setStep('home'), []);
+  const handleEnrollCancel = useCallback(() => setStep('home'), []);
 
   /* After the success screen: offer Face ID enrollment once (device supports
      it and this browser hasn't enrolled yet), otherwise straight home. */
@@ -217,6 +213,7 @@ export default function App() {
         return (
           <LoginScreen
             key="login"
+            focusSignal={focusSignal}
             onLogin={handleLogin}
             onOAuth={handleOAuth}
             onPhone={handlePhone}
@@ -247,35 +244,26 @@ export default function App() {
         return <SuccessScreen key="success" onNext={handleSuccessNext} />;
       case 'face':
         return (
-          <div key="face-step" className="flex flex-1 items-center justify-center py-4">
-            <BiometricSheet
-              key={`face-${faceAttempt}`}
-              kind="face"
-              phase={facePhase}
-              onCancel={() => setStep('login')}
-              onRetry={() => setFaceAttempt((a) => a + 1)}
-              onUsePassword={() => setStep('login')}
-            />
-          </div>
+          <BiometricSheet
+            key={`face-${faceAttempt}`}
+            authFactory={faceAuthFactory}
+            onDone={handleFaceDone}
+            onCancel={handleFaceCancel}
+          />
         );
       case 'enroll':
         return (
-          <div key="enroll-step" className="flex flex-1 items-center justify-center py-4">
-            <BiometricSheet
-              key={`enroll-${enrollAttempt}`}
-              kind="face"
-              phase={enrollPhase}
-              fallbackLabel="Not now"
-              onCancel={() => setStep('home')}
-              onRetry={() => setEnrollAttempt((a) => a + 1)}
-              onUsePassword={() => setStep('home')}
-            />
-          </div>
+          <BiometricSheet
+            key={`enroll-${enrollAttempt}`}
+            authFactory={enrollAuthFactory}
+            onDone={handleEnrollDone}
+            onCancel={handleEnrollCancel}
+          />
         );
       case 'home':
         return <HomeScreen key="home" />;
       default:
-        return <LoginScreen key="login" onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} onForgot={handleForgot} onFaceId={handleFaceId} />;
+        return <LoginScreen key="login" focusSignal={focusSignal} onLogin={handleLogin} onOAuth={handleOAuth} onPhone={handlePhone} onSignup={() => setStep('signup')} onForgot={handleForgot} onFaceId={handleFaceId} />;
     }
   };
 
