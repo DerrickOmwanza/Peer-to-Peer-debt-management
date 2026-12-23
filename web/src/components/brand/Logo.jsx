@@ -23,13 +23,15 @@ export const MARK_PATHS = {
 
 export const MARK_PARTS = ['left', 'right', 'bar'];
 
-/** Shared userSpaceOnUse gradient — one continuous sweep across all parts. */
+/** Shared userSpaceOnUse gradient — one continuous sweep across all parts.
+    Calm Teal spectrum: deep teal → accent #5ED6C1 → pale mint highlight.
+    The mark now speaks the same accent language as the UI. */
 export function MarkGradient({ id }) {
   return (
     <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="10" y1="6" x2="54" y2="58">
-      <stop offset="0" stopColor="#4F46E5" />
-      <stop offset="0.55" stopColor="#7C3AED" />
-      <stop offset="1" stopColor="#22B8CF" />
+      <stop offset="0" stopColor="#14B8A6" />
+      <stop offset="0.55" stopColor="#5ED6C1" />
+      <stop offset="1" stopColor="#A7F3EA" />
     </linearGradient>
   );
 }
@@ -65,7 +67,7 @@ export default function Logo({ variant = 'gradient', size = 34, className = '' }
         style={{
           width: size,
           height: size,
-          background: 'linear-gradient(135deg,#4F46E5 0%,#7C3AED 55%,#22B8CF 100%)',
+          background: 'linear-gradient(135deg,#14B8A6 0%,#5ED6C1 55%,#A7F3EA 100%)',
         }}
       >
         <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 64 64" aria-hidden="true">

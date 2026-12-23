@@ -31,9 +31,9 @@ function iconSvg({ size = 512, scale = 0.72 }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4F46E5"/>
-      <stop offset="0.55" stop-color="#7C3AED"/>
-      <stop offset="1" stop-color="#22B8CF"/>
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="0.55" stop-color="#5ED6C1"/>
+      <stop offset="1" stop-color="#A7F3EA"/>
     </linearGradient>
   </defs>
   <rect width="${size}" height="${size}" fill="url(#g)"/>

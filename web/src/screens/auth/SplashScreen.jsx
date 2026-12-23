@@ -29,18 +29,33 @@ import { BRAND, SPLASH, computeAuthLayout } from '../../lib/constants';
 /* Header lockup geometry (AuthLayout brandRow): mark 34px, pads 20px (top-left,
    mobile) / 32px + 28px (sm+). The splash lockup is the same lockup at 84px,
    so the settle scale is 34/84 and the target is the header lockup's center. */
-const HEADER = { mark: 34, padMobile: 20, padSmX: 32, padSmY: 28, lockupHalfW: 66 };
+const HEADER = { padMobile: 20, padSmX: 32, padSmY: 28 };
 
 function settleTarget(m) {
   const sm = window.innerWidth >= 640;
   const padL = sm ? HEADER.padSmX : HEADER.padMobile;
   const padT = sm ? HEADER.padSmY : HEADER.padMobile;
-  const targetX = padL + HEADER.lockupHalfW * (m.logoPx / 34); // approx. lockup center
+  const scale = m.logoPx / 84;
+
+  // Measure the REAL lockup width (mark 84 + gap 18 + "MANI" at 44px Sora
+  // with 0.14em tracking) so the settled lockup lands exactly on the
+  // login brand row — no approximate offsets, no visible jump.
+  let lockupW = 220 * scale;
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '600 44px Sora';
+    const ls = 0.14 * 44;
+    lockupW = (84 + 18 + ctx.measureText('MANI').width + ls * 4) * scale;
+  } catch {
+    /* fallback width above */
+  }
+
+  const targetX = padL + lockupW / 2;
   const targetY = padT + m.logoPx / 2;
   return {
     dx: targetX - window.innerWidth / 2,
     dy: targetY - window.innerHeight * 0.38,
-    scale: m.logoPx / 84,
+    scale,
   };
 }
 
@@ -105,20 +120,9 @@ export default function SplashScreen({ onFinish }) {
         transition={{ duration: SPLASH.baseIn, ease: 'easeOut' }}
       />
 
-      {/* Soft dawn glow behind the stage (0.3s in) */}
-      <motion.div
-        className="absolute inset-0"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: SPLASH.ignite, duration: 0.9, ease: 'easeOut' }}
-        style={{
-          background:
-            'radial-gradient(70% 45% at 50% 18%, rgba(124,58,237,0.16), transparent 65%),' +
-            'radial-gradient(55% 40% at 50% 18%, rgba(234,246,255,0.10), transparent 60%)',
-        }}
-      />
-
-      {/* Stage: wrapper centers (plain div); inner motion animates px/scale only */}
+      {/* Stage: wrapper centers (plain div); inner motion animates px/scale only.
+          No extra glow layer — the splash scene IS the login scene (same
+          AmaniBackground, same metrics), so the handover has no hue shift. */}
       <div
         className="absolute"
         style={{ left: '50%', top: '38%', transform: 'translate(-50%, -50%)' }}
