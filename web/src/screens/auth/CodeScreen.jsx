@@ -103,7 +103,7 @@ export default function CodeScreen({ method, identity, errorCount = 0, devCode =
           <button
             type="button"
             onClick={handleResend}
-            className="cursor-pointer font-medium text-violet-core transition-colors hover:text-indigo-core"
+            className="cursor-pointer font-medium text-accent transition hover:brightness-125"
           >
             Resend code
           </button>

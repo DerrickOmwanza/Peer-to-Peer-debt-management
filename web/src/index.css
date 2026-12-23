@@ -10,22 +10,31 @@
 @theme {
   --font-sans: 'Sora', ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  /* Brand hues */
+  /* Brand hues — logo gradient + horizon only (never UI chrome) */
   --color-indigo-core: #4f46e5;
   --color-violet-core: #7c3aed;
   --color-cyan-core: #22b8cf;
-  --color-ink: #07090f;
-  --color-ink-soft: #0c1018;
+
+  /* Canvas (warm near-black, matches the horizon base) */
+  --color-ink: #070608;
+  --color-ink-soft: #10171a;
 
   /* Form tokens — always dark (the form lives on the planet's dark body) */
-  --color-panel: #0c1018;
-  --color-panel-ink: #f4f6fb;
-  --color-panel-muted: #9aa3b5;
+  --color-panel: #10171a;
+  --color-panel-ink: #f2f5f4;
+  --color-panel-muted: #8d9a9c;
   --color-panel-line: rgba(255, 255, 255, 0.1);
   --color-panel-chip: rgba(255, 255, 255, 0.06);
 
-  /* Status (tuned for dark surfaces) */
-  --color-danger: #fb7185;
+  /* Action accent — Calm Teal: buttons, links, focus rings, active tabs ONLY */
+  --color-accent: #5ed6c1;
+  --color-accent-ink: #06211c; /* text on accent buttons */
+
+  /* Money status — ALWAYS paired with a label or +/− sign (never colour alone) */
+  --color-status-owed: #7bd88f; /* owed to you */
+  --color-status-owe: #f0b267; /* you owe */
+  --color-status-overdue: #f27d7d; /* overdue / error */
+  --color-danger: #f27d7d;
 }
 
 /* ============================================================
@@ -46,12 +55,12 @@ body {
 }
 
 ::selection {
-  background: rgba(124, 58, 237, 0.35);
+  background: rgba(94, 214, 193, 0.3);
 }
 
-/* Visible keyboard focus ring everywhere */
+/* Visible keyboard focus ring everywhere (accent teal) */
 :focus-visible {
-  outline: 2px solid var(--color-cyan-core);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: 8px;
 }

@@ -1,9 +1,9 @@
 /**
  * Button — the primary action.
- * - Indigo→violet gradient with a soft glow
+ * - Solid Calm Teal (#5ED6C1) with dark text — calm, no gradient, no glow
  * - Press-scale (skipped when reduced motion)
  * - States: idle | loading (spinner) | success (checkmark)
- * - Min height 48px (44px+ tap target rule)
+ * - Height from --amani-btn-h (48px desktop/phone baseline, grows on tablet)
  */
 
 import { motion, useReducedMotion } from 'framer-motion';
@@ -26,7 +26,7 @@ export default function Button({
       onClick={onClick}
       disabled={disabled || busy}
       whileTap={reduceMotion ? undefined : { scale: MOTION.pressScale }}
-      className={`relative inline-flex items-center justify-center rounded-[14px] font-semibold text-white transition-opacity ${
+      className={`relative inline-flex items-center justify-center rounded-[14px] font-semibold transition-opacity ${
         full ? 'w-full' : ''
       } ${
         disabled || busy
@@ -36,8 +36,8 @@ export default function Button({
       style={{
         height: 'var(--amani-btn-h, 48px)',
         fontSize: 'var(--amani-input-font, 15px)',
-        background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)',
-        boxShadow: disabled || busy ? 'none' : '0 8px 28px rgba(124, 58, 237, 0.35)',
+        background: 'var(--color-accent)',
+        color: 'var(--color-accent-ink)',
       }}
     >
       {state === 'loading' && <Spinner />}
@@ -53,7 +53,7 @@ export default function Button({
         >
           <path
             d="M5 13l4 4L19 7"
-            stroke="white"
+            stroke="#06211C"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -77,10 +77,10 @@ function Spinner() {
       fill="none"
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.25)" strokeWidth="3" />
+      <circle cx="12" cy="12" r="9" stroke="rgba(6,33,28,0.25)" strokeWidth="3" />
       <path
         d="M21 12a9 9 0 0 0-9-9"
-        stroke="white"
+        stroke="#06211C"
         strokeWidth="3"
         strokeLinecap="round"
       />

@@ -116,13 +116,13 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
               aria-label={label}
               title={id === 'phone' ? label : `${label.replace('Continue with ', '')} — coming soon`}
               onClick={() => (oauth ? onOAuth(id) : onPhone())}
-              className="relative flex cursor-pointer items-center justify-center rounded-full border border-panel-line bg-white/[0.04] text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
+              className="relative flex cursor-pointer items-center justify-center rounded-full border border-panel-line bg-white/[0.04] text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-accent/60"
               style={{ width: 'var(--amani-icon, 48px)', height: 'var(--amani-icon, 48px)' }}
             >
               <Icon />
               {lastUsed === id && (
                 <span
-                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-cyan-core ring-2 ring-ink"
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-ink"
                   aria-hidden="true"
                 />
               )}
@@ -174,7 +174,7 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
             <button
               type="button"
               onClick={handleForgot}
-              className="cursor-pointer text-panel-muted transition-colors hover:text-violet-core"
+              className="cursor-pointer text-panel-muted transition-colors hover:text-accent"
               style={{ fontSize: 'var(--amani-sub-font, 13px)' }}
             >
               Forgot password?
@@ -200,7 +200,7 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
           <button
             type="button"
             onClick={onSignup}
-            className="cursor-pointer font-semibold text-panel-ink underline-offset-4 transition-colors hover:text-violet-core hover:underline"
+            className="cursor-pointer font-semibold text-panel-ink underline-offset-4 transition-colors hover:text-accent hover:underline"
           >
             Sign up
           </button>

@@ -74,7 +74,7 @@ export default function OtpInput({ value, onChange, length = 6, autoFocus = true
           aria-label={`Digit ${i + 1}`}
           className={`h-14 w-full max-w-[56px] flex-1 rounded-[14px] border bg-panel text-center text-xl font-semibold text-panel-ink outline-none transition ${
             active === i
-              ? 'border-violet-core shadow-[0_0_0_4px_rgba(124,58,237,0.15)]'
+              ? 'border-accent shadow-[0_0_0_4px_rgba(94,214,193,0.15)]'
               : 'border-panel-line'
           }`}
         />

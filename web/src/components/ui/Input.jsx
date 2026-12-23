@@ -36,7 +36,7 @@ export default function Input({
         className={`relative flex rounded-[14px] border bg-panel/40 px-4 transition ${
           error
             ? 'border-danger'
-            : 'border-panel-line focus-within:border-violet-core focus-within:ring-4 focus-within:ring-violet-core/10'
+            : 'border-panel-line focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15'
         }`}
         style={{ height: 'var(--amani-field-h, 50px)' }}
       >

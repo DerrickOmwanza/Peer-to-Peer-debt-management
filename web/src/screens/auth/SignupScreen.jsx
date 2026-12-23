@@ -120,7 +120,7 @@ export default function SignupScreen({ onBack, onRegistered }) {
         <button
           type="button"
           onClick={onBack}
-          className="cursor-pointer font-semibold text-panel-ink underline-offset-4 transition-colors hover:text-violet-core hover:underline"
+          className="cursor-pointer font-semibold text-panel-ink underline-offset-4 transition-colors hover:text-accent hover:underline"
         >
           Sign in
         </button>
