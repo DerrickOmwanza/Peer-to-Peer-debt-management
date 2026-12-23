@@ -78,7 +78,7 @@ export function computeAuthLayout(w, h) {
       horizonPct: 18, flarePx: 56, colW: 420,
       fieldH: 46, btnH: 46, iconPx: 44,
       gapField: 8, gapMd: 12, gapSectA: 12, gapSectB: 16,
-      inputFont: 15, subFont: 14, legalFont: 11, logoPx: 34,
+      inputFont: 16, subFont: 14, legalFont: 11, logoPx: 34, // 16px = no iOS focus-zoom
     };
   }
 
@@ -92,7 +92,7 @@ export function computeAuthLayout(w, h) {
     fieldH: Math.round(50 + 8 * t), btnH: Math.round(48 + 8 * t), iconPx: Math.round(48 + 8 * t),
     gapField: Math.round(12 + 8 * t), gapMd: Math.round(16 + 8 * t),
     gapSectA: Math.round(16 + 8 * t), gapSectB: Math.round(20 + 8 * t),
-    inputFont: 15, subFont: 14, legalFont: 11, logoPx: 34,
+    inputFont: 16, subFont: 14, legalFont: 11, logoPx: 34, // 16px = no iOS focus-zoom
   };
 }
 

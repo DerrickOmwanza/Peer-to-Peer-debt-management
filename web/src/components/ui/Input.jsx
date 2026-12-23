@@ -34,9 +34,7 @@ export default function Input({
     <div className="w-full">
       <div
         className={`relative flex rounded-[14px] border bg-panel/40 px-4 transition ${
-          error
-            ? 'border-danger'
-            : 'border-panel-line focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15'
+          error ? 'border-danger' : 'border-panel-line focus-within:border-accent'
         }`}
         style={{ height: 'var(--amani-field-h, 50px)' }}
       >
@@ -57,7 +55,6 @@ export default function Input({
             type={effectiveType}
             value={value}
             onChange={onChange}
-            onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
             inputMode={inputMode}
             autoComplete={autoComplete}
             placeholder={placeholder}
