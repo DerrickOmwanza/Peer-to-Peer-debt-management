@@ -26,7 +26,7 @@ export default function Button({
       onClick={onClick}
       disabled={disabled || busy}
       whileTap={reduceMotion ? undefined : { scale: MOTION.pressScale }}
-      className={`relative inline-flex h-12 items-center justify-center rounded-[14px] text-[15px] font-semibold text-white transition-opacity ${
+      className={`relative inline-flex items-center justify-center rounded-[14px] font-semibold text-white transition-opacity ${
         full ? 'w-full' : ''
       } ${
         disabled || busy
@@ -34,6 +34,8 @@ export default function Button({
           : 'cursor-pointer hover:brightness-110'
       }`}
       style={{
+        height: 'var(--amani-btn-h, 48px)',
+        fontSize: 'var(--amani-input-font, 15px)',
         background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)',
         boxShadow: disabled || busy ? 'none' : '0 8px 28px rgba(124, 58, 237, 0.35)',
       }}

@@ -23,32 +23,33 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useId } from 'react';
 import { MARK_PATHS, MARK_PARTS, MarkGradient, MARK_STROKE } from '../../components/brand/Logo';
 import AmaniBackground from '../../components/brand/AmaniBackground';
-import useMediaQuery from '../../lib/useMediaQuery';
-import { BRAND, LAYOUT, SPLASH } from '../../lib/constants';
+import useWindowSize from '../../lib/useWindowSize';
+import { BRAND, SPLASH, computeAuthLayout } from '../../lib/constants';
 
 /* Header lockup geometry (AuthLayout brandRow): mark 34px, pads 20px (top-left,
    mobile) / 32px + 28px (sm+). The splash lockup is the same lockup at 84px,
    so the settle scale is 34/84 and the target is the header lockup's center. */
 const HEADER = { mark: 34, padMobile: 20, padSmX: 32, padSmY: 28, lockupHalfW: 66 };
 
-function settleTarget() {
+function settleTarget(m) {
   const sm = window.innerWidth >= 640;
   const padL = sm ? HEADER.padSmX : HEADER.padMobile;
   const padT = sm ? HEADER.padSmY : HEADER.padMobile;
-  const targetX = padL + HEADER.lockupHalfW; // approx. lockup center
-  const targetY = padT + HEADER.mark / 2;
+  const targetX = padL + HEADER.lockupHalfW * (m.logoPx / 34); // approx. lockup center
+  const targetY = padT + m.logoPx / 2;
   return {
     dx: targetX - window.innerWidth / 2,
     dy: targetY - window.innerHeight * 0.38,
-    scale: HEADER.mark / 84,
+    scale: m.logoPx / 84,
   };
 }
 
 export default function SplashScreen({ onFinish }) {
   const reduce = useReducedMotion();
-  const isDesktop = useMediaQuery(LAYOUT.desktopQuery);
+  const { w, h } = useWindowSize();
+  const m = computeAuthLayout(w, h);
   const gid = `amani-splash-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const target = settleTarget();
+  const target = settleTarget(m);
 
   // Auto-finish at the end of the choreography
   useEffect(() => {
@@ -93,10 +94,7 @@ export default function SplashScreen({ onFinish }) {
       exit={{ opacity: 0, transition: { duration: 0.3 } }}
     >
       {/* The splash's own window: the horizon scene lives here too */}
-      <AmaniBackground
-        horizonPct={isDesktop ? LAYOUT.horizon.desktop : LAYOUT.horizon.mobile}
-        flarePx={isDesktop ? LAYOUT.flare.desktop : LAYOUT.flare.mobile}
-      />
+      <AmaniBackground horizonPct={m.horizonPct} flarePx={m.flarePx} />
 
       {/* Black reveals the scene (0–300ms) */}
       <motion.div

@@ -33,18 +33,19 @@ export default function Input({
   return (
     <div className="w-full">
       <div
-        className={`relative rounded-[14px] border bg-panel/40 px-4 pb-1 pt-[18px] transition ${
+        className={`relative flex rounded-[14px] border bg-panel/40 px-4 transition ${
           error
             ? 'border-danger'
             : 'border-panel-line focus-within:border-violet-core focus-within:ring-4 focus-within:ring-violet-core/10'
         }`}
+        style={{ height: 'var(--amani-field-h, 50px)' }}
       >
         {/* Small label — top-right of the box */}
         <span className="absolute right-4 top-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-panel-muted">
           {label}
         </span>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-1 items-center gap-3 self-stretch pt-3">
           {icon && <span className="shrink-0 text-panel-muted">{icon}</span>}
           {prefix && (
             <span className="shrink-0 rounded-lg bg-panel-chip px-2 py-0.5 text-sm font-semibold text-panel-ink">
@@ -61,7 +62,8 @@ export default function Input({
             autoComplete={autoComplete}
             placeholder={placeholder}
             autoFocus={autoFocus}
-            className="h-7 w-full min-w-0 flex-1 bg-transparent text-[15px] text-panel-ink outline-none placeholder:text-panel-muted/50"
+            className="h-full w-full min-w-0 flex-1 bg-transparent leading-none text-panel-ink outline-none placeholder:text-panel-muted/50"
+            style={{ fontSize: 'var(--amani-input-font, 15px)' }}
             aria-invalid={!!error}
           />
           {eye && (
@@ -69,7 +71,7 @@ export default function Input({
               type="button"
               onClick={() => setShow((s) => !s)}
               aria-label={show ? 'Hide password' : 'Show password'}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-panel-muted transition-colors hover:text-panel-ink"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-panel-muted transition-colors hover:text-panel-ink"
             >
               <EyeIcon off={show} />
             </button>

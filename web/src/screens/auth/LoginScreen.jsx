@@ -1,16 +1,19 @@
 /**
- * Screen: LOGIN — content order (top → bottom, all inside the dark zone):
- *   1. method ICONS (phone / Google / Apple)          — 48px
+ * Screen: LOGIN — ONE column, consistent gaps (never split by space-between
+ * except on short phones ≤700px tall, which keep the proven SE distribution).
+ *
+ * Order (top → bottom, all inside the dark zone):
+ *   1. method ICONS (phone / Google / Apple)
  *   2. "or continue with" divider
- *   3. Email field · Password field (52px) · Forgot password?
- *   4. Log in button (48px)
+ *   3. Email field · Password field · Forgot password?
+ *   4. Log in button
  *   5. "New here? Sign up"
  *   6. Privacy · Terms (tiny, lowest)
  *
- * Email + password proves the account; a code sent to the linked mail
- * authorizes the session. The phone icon is passwordless (code only).
- * Mobile spreads spare height evenly between groups (no scroll);
- * desktop centers the block. Tap targets ≥44px everywhere.
+ * Sizes come from CSS variables set by AuthLayout (computeAuthLayout):
+ * desktop & iPhone SE = today's exact sizes; tablets scale up; taller
+ * phones grow gaps/heights a little (never >32px). Email + password proves
+ * the account; a code to the linked mail authorizes the session.
  */
 
 import { useMemo, useState } from 'react';
@@ -20,7 +23,8 @@ import Button from '../../components/ui/Button';
 import { AppleIcon, GoogleIcon, MailIcon, PadlockIcon, PhoneIcon } from '../../components/ui/icons';
 import { loginWithPassword, startEmail, validateEmail } from '../../services/authService';
 import { isAppleDevice } from '../../lib/device';
-import { LAST_USED_KEY, MOTION } from '../../lib/constants';
+import useWindowSize from '../../lib/useWindowSize';
+import { LAST_USED_KEY, MOTION, computeAuthLayout } from '../../lib/constants';
 
 function readLastUsed() {
   try {
@@ -38,6 +42,12 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
   const [loading, setLoading] = useState(false);
   const reduce = useReducedMotion();
   const lastUsed = useMemo(readLastUsed, []);
+
+  const { w, h } = useWindowSize();
+  const m = computeAuthLayout(w, h);
+  const rootJustify = m.spreadShort
+    ? 'justify-between' // short phones (incl. SE): proven distribution
+    : 'justify-start lg:justify-center'; // else: top-anchored column / desktop centered
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -91,8 +101,8 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
   ];
 
   return (
-    <div className="flex h-full w-full flex-col justify-between lg:justify-center lg:gap-5">
-      {/* 1 — method icons (48px) */}
+    <div className={`flex h-full w-full flex-col ${rootJustify}`}>
+      {/* 1 — method icons */}
       <div className="flex items-center justify-center gap-4">
         {methods.map(({ id, label, Icon, oauth }, i) => (
           <motion.div
@@ -106,7 +116,8 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
               aria-label={label}
               title={id === 'phone' ? label : `${label.replace('Continue with ', '')} — coming soon`}
               onClick={() => (oauth ? onOAuth(id) : onPhone())}
-              className="relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-panel-line bg-white/[0.04] text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
+              className="relative flex cursor-pointer items-center justify-center rounded-full border border-panel-line bg-white/[0.04] text-panel-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet-core/50"
+              style={{ width: 'var(--amani-icon, 48px)', height: 'var(--amani-icon, 48px)' }}
             >
               <Icon />
               {lastUsed === id && (
@@ -120,15 +131,22 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
         ))}
       </div>
 
-      {/* 2–4 — divider, fields, forgot, button */}
-      <div>
+      {/* 2–4 — divider, fields, forgot, button (one consistent column) */}
+      <div style={{ marginTop: 'var(--amani-gap-secta)' }}>
         <div className="flex items-center gap-4" aria-hidden="true">
           <span className="h-px flex-1 bg-panel-line" />
-          <span className="text-[12px] text-panel-muted">or continue with</span>
+          <span className="text-panel-muted" style={{ fontSize: 'var(--amani-legal-font, 12px)' }}>
+            or continue with
+          </span>
           <span className="h-px flex-1 bg-panel-line" />
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex flex-col"
+          style={{ marginTop: 'var(--amani-gap-md)', gap: 'var(--amani-gap-field)' }}
+        >
           <Input
             label="Email"
             type="email"
@@ -152,11 +170,12 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
             placeholder="••••••••"
           />
 
-          <div className="flex h-5 items-center justify-end">
+          <div className="flex items-center justify-end" style={{ minHeight: 20 }}>
             <button
               type="button"
               onClick={handleForgot}
-              className="cursor-pointer text-[13px] text-panel-muted transition-colors hover:text-violet-core"
+              className="cursor-pointer text-panel-muted transition-colors hover:text-violet-core"
+              style={{ fontSize: 'var(--amani-sub-font, 13px)' }}
             >
               Forgot password?
             </button>
@@ -175,8 +194,8 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
       </div>
 
       {/* 5–6 — lowest section: sign up, then the tiny legal line */}
-      <div>
-        <p className="text-center text-[14px] text-panel-muted">
+      <div style={{ marginTop: 'var(--amani-gap-sectb)' }}>
+        <p className="text-center text-panel-muted" style={{ fontSize: 'var(--amani-sub-font, 14px)' }}>
           New here?{' '}
           <button
             type="button"
@@ -187,7 +206,7 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
           </button>
         </p>
 
-        <p className="mt-3 text-center text-[11px] text-panel-muted">
+        <p className="mt-3 text-center text-panel-muted" style={{ fontSize: 'var(--amani-legal-font, 11px)' }}>
           <a href="#privacy" className="transition-colors hover:text-panel-ink">
             Privacy
           </a>

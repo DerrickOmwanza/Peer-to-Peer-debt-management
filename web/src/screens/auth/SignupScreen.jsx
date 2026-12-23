@@ -115,7 +115,7 @@ export default function SignupScreen({ onBack, onRegistered }) {
         </div>
       </form>
 
-      <p className="mt-6 text-center text-[14px] text-panel-muted">
+      <p className="mt-6 text-center text-panel-muted" style={{ fontSize: 'var(--amani-sub-font, 14px)' }}>
         Already have an account?{' '}
         <button
           type="button"

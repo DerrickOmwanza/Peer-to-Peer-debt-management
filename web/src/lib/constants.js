@@ -25,6 +25,77 @@ export const LAYOUT = {
   clearance: 32, // px of dark space between glow bottom and first content
 };
 
+/**
+ * computeAuthLayout(w, h) — every auth-screen metric from viewport size.
+ *  Desktop (≥1024w) : EXACTLY today's values (22% horizon, 420px column).
+ *  iPhone SE (375×667): EXACTLY today's values (18% horizon, base sizes) —
+ *    short phones keep the proven spread distribution.
+ *  Taller phones: horizon sinks (18% → 35% cap), gaps/heights grow a little
+ *    (gaps ≤32px) — spare height goes to the sky, never between content rows.
+ *  Tablets (≥600w portrait): whole design scales up (60% column ≤560px,
+ *    60–68px fields, 19px text, 64px icons, larger logo).
+ *  Short landscape: compact sizes; scrolling allowed there only.
+ */
+export function computeAuthLayout(w, h) {
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  if (w >= 1024) {
+    return {
+      desktop: true, tablet: false, shortLandscape: false, spreadShort: false,
+      horizonPct: 22, flarePx: 72, colW: 420,
+      fieldH: 50, btnH: 48, iconPx: 48,
+      gapField: 12, gapMd: 16, gapSectA: 20, gapSectB: 20,
+      inputFont: 15, subFont: 14, legalFont: 11, logoPx: 34,
+    };
+  }
+
+  const tablet = w >= 600 && h >= w;
+  const shortLandscape = h < 520 && w > h;
+
+  if (tablet && !shortLandscape) {
+    const fieldH = Math.round(clamp(60 + (h - 1024) / 60, 60, 68));
+    const iconPx = 64;
+    const gapField = 16, gapMd = 24, gapSectA = 24, gapSectB = 28;
+    const flarePx = 64;
+    // Estimate the column height, then place the horizon so ~12% of the
+    // screen remains below Privacy/Terms.
+    const est = iconPx + gapSectA + 18 + gapMd + fieldH * 2 + gapField + 20 + gapField + fieldH + gapSectB + 48;
+    const overhead = LAYOUT.glowOffset + flarePx / 2 + LAYOUT.clearance;
+    const horizonPx = clamp(0.3 * h, 0.88 * h - est - overhead, 0.52 * h);
+    return {
+      desktop: false, tablet: true, shortLandscape: false, spreadShort: false,
+      horizonPct: +(horizonPx / h * 100).toFixed(1), flarePx,
+      colW: Math.min(560, Math.round(w * 0.6)),
+      fieldH, btnH: fieldH, iconPx,
+      gapField, gapMd, gapSectA, gapSectB,
+      inputFont: 19, subFont: 16, legalFont: 13, logoPx: 44,
+    };
+  }
+
+  if (shortLandscape) {
+    return {
+      desktop: false, tablet: false, shortLandscape: true, spreadShort: false,
+      horizonPct: 18, flarePx: 56, colW: 420,
+      fieldH: 46, btnH: 46, iconPx: 44,
+      gapField: 8, gapMd: 12, gapSectA: 12, gapSectB: 16,
+      inputFont: 15, subFont: 14, legalFont: 11, logoPx: 34,
+    };
+  }
+
+  // Phones: SE baseline at h≤667; taller screens grow horizon + sizes a little.
+  const t = clamp((h - 667) / 300, 0, 1);
+  const horizonPct = h <= 667 ? 18 : Math.min(35, 18 + (h - 667) * 0.085);
+  return {
+    desktop: false, tablet: false, shortLandscape: false,
+    spreadShort: h <= 700, // short phones keep today's proven distribution
+    horizonPct: +horizonPct.toFixed(1), flarePx: 56, colW: 420,
+    fieldH: Math.round(50 + 8 * t), btnH: Math.round(48 + 8 * t), iconPx: Math.round(48 + 8 * t),
+    gapField: Math.round(12 + 8 * t), gapMd: Math.round(16 + 8 * t),
+    gapSectA: Math.round(16 + 8 * t), gapSectB: Math.round(20 + 8 * t),
+    inputFont: 15, subFont: 14, legalFont: 11, logoPx: 34,
+  };
+}
+
 export const BRAND = {
   name: 'Amani',
   promise: 'Money between people, handled in peace.',
