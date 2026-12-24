@@ -18,7 +18,7 @@ export const BREAKPOINTS = {
  *   glowBottom = glowOffset (glint sits below horizon) + flareRadius
  */
 export const LAYOUT = {
-  desktopQuery: '(min-width: 1024px)',
+  desktopQuery: '(min-width: 1200px)',
   horizon: { mobile: 18, desktop: 22 }, // % of viewport height
   flare: { mobile: 56, desktop: 72 }, // sun glow diameter px
   glowOffset: 8, // glint center sits this far below the horizon line
@@ -39,7 +39,7 @@ export const LAYOUT = {
 export function computeAuthLayout(w, h) {
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-  if (w >= 1024) {
+  if (w >= 1200) { // laptop/desktop (tablets 600–1199w portrait scale up below)
     return {
       desktop: true, tablet: false, shortLandscape: false, spreadShort: false,
       horizonPct: 22, flarePx: 72, colW: 420,
@@ -53,7 +53,7 @@ export function computeAuthLayout(w, h) {
   const shortLandscape = h < 520 && w > h;
 
   if (tablet && !shortLandscape) {
-    const fieldH = Math.round(clamp(60 + (h - 1024) / 60, 60, 68));
+    const fieldH = Math.round(clamp(64 + (h - 1024) / 80, 64, 68));
     const iconPx = 64;
     const gapField = 16, gapMd = 24, gapSectA = 24, gapSectB = 28;
     const flarePx = 64;
@@ -89,7 +89,7 @@ export function computeAuthLayout(w, h) {
     desktop: false, tablet: false, shortLandscape: false,
     spreadShort: h <= 700, // short phones keep today's proven distribution
     horizonPct: +horizonPct.toFixed(1), flarePx: 56, colW: 420,
-    fieldH: Math.round(50 + 8 * t), btnH: Math.round(48 + 8 * t), iconPx: Math.round(48 + 8 * t),
+    fieldH: 56, btnH: 56, iconPx: Math.round(48 + 8 * t), // phones: 56px controls
     gapField: Math.round(12 + 8 * t), gapMd: Math.round(16 + 8 * t),
     gapSectA: Math.round(16 + 8 * t), gapSectB: Math.round(20 + 8 * t),
     inputFont: 16, subFont: 14, legalFont: 11, logoPx: 34, // 16px = no iOS focus-zoom

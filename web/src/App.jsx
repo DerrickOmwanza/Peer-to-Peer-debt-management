@@ -337,7 +337,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
           >
-            <AuthLayout>
+            <AuthLayout signupMode={step === 'signup'}>
               <motion.div {...MOTION.step} className="flex w-full flex-1 flex-col">
                 {renderStep()}
               </motion.div>

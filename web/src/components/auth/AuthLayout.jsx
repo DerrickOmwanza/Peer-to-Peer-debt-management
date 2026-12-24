@@ -18,13 +18,18 @@ import Logo from '../brand/Logo';
 import useWindowSize from '../../lib/useWindowSize';
 import { LAYOUT, computeAuthLayout } from '../../lib/constants';
 
-export default function AuthLayout({ children }) {
+export default function AuthLayout({ children, signupMode = false }) {
   const { w, h } = useWindowSize();
   const m = computeAuthLayout(w, h);
 
+  /* Sign-up screens: horizon peak clamped to 18–22% with a smaller sun glow,
+     so the taller two-step form keeps clear dark space. Same shared math. */
+  const horizonPct = signupMode ? Math.min(m.horizonPct, 22) : m.horizonPct;
+  const flarePx = signupMode ? Math.round(m.flarePx * 0.7) : m.flarePx;
+
   /* Form top = horizon + glint offset + glow radius + clearance.
      Uses vh (height-relative) so it tracks the horizon exactly. */
-  const formTop = `calc(${m.horizonPct}vh + ${LAYOUT.glowOffset + m.flarePx / 2 + LAYOUT.clearance}px)`;
+  const formTop = `calc(${horizonPct}vh + ${LAYOUT.glowOffset + flarePx / 2 + LAYOUT.clearance}px)`;
 
   /* Keyboard detection via visualViewport. */
   const [kbOpen, setKbOpen] = useState(false);
@@ -58,7 +63,7 @@ export default function AuthLayout({ children }) {
       className="relative h-[100dvh] w-full bg-ink"
       style={{ ...vars, overflowY: allowScroll ? 'auto' : 'hidden' }}
     >
-      <AmaniBackground horizonPct={m.horizonPct} flarePx={m.flarePx} />
+      <AmaniBackground horizonPct={horizonPct} flarePx={flarePx} />
 
       {/* Brand — top-left corner; the mark acts as the A of "MANI" */}
       <div className="absolute left-5 top-5 z-20 sm:left-8 sm:top-7">

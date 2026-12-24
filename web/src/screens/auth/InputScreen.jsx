@@ -69,7 +69,6 @@ export default function InputScreen({ method, onBack, onSubmit }) {
           prefix={isPhone ? '+254' : undefined}
           inputMode={isPhone ? 'tel' : 'email'}
           autoComplete={isPhone ? 'tel-national' : 'email'}
-          placeholder={isPhone ? '712 345 678' : 'you@example.com'}
           autoFocus
         />
       </div>

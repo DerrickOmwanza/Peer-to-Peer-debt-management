@@ -1,12 +1,14 @@
 /**
- * Input — the Amani field:
- *  - leading icon (vertically centered on the entry line)
- *  - small label pinned to the top-right of the box
- *  - the entry line beneath
- *  - optional show/hide eye toggle (password)
- *  - optional leading prefix chip (e.g. "+254")
- *  - inline error below
- *  Row height 64px — 44px+ tap targets throughout.
+ * Input — the Amani field (used by login AND sign-up, identical style).
+ *  - label sits CENTRED inside the empty field, floats up small
+ *    (uppercase micro-label) on focus or when filled — no top-right tags
+ *  - leading icon; optional quiet "+254" prefix with a thin divider
+ *  - show/hide eye toggle (password) — keeps its own focus ring
+ *  - hint shows ONLY while focused (errors always show, under the field)
+ *  - height/font-size from AuthLayout CSS variables (per breakpoint)
+ *  - the inner <input> never draws its own outline/border/shadow — the
+ *    wrapper's :focus-within border is the single focus indicator
+ *    (global CSS: .amani-field-input)
  */
 
 import { useState } from 'react';
@@ -23,13 +25,16 @@ export default function Input({
   eye = false,
   inputMode,
   autoComplete,
-  placeholder,
   autoFocus = false,
   inputRef,
 }) {
   const id = `amani-${label.replace(/\s+/g, '-').toLowerCase()}`;
   const [show, setShow] = useState(false);
-  const effectiveType = eye ? (show ? 'text' : 'password') : type;
+  const [focused, setFocused] = useState(false);
+
+  const isPassword = eye;
+  const effectiveType = isPassword ? (show ? 'text' : 'password') : type;
+  const floated = focused || String(value).length > 0;
 
   return (
     <div className="w-full">
@@ -41,32 +46,57 @@ export default function Input({
         }`}
         style={{ height: 'var(--amani-field-h, 50px)' }}
       >
-        {/* Small label — top-right of the box */}
-        <span className="absolute right-4 top-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-panel-muted">
-          {label}
-        </span>
-
-        <div className="flex flex-1 items-center gap-3 self-stretch pt-3">
+        <div className="flex flex-1 items-center gap-3 self-stretch">
           {icon && <span className="shrink-0 text-panel-muted">{icon}</span>}
           {prefix && (
-            <span className="shrink-0 rounded-lg bg-panel-chip px-2 py-0.5 text-sm font-semibold text-panel-ink">
-              {prefix}
-            </span>
+            <>
+              <span
+                className="shrink-0 font-medium text-panel-muted"
+                style={{ fontSize: 'var(--amani-input-font, 15px)' }}
+              >
+                {prefix}
+              </span>
+              <span className="h-5 w-px shrink-0 bg-panel-line" aria-hidden="true" />
+            </>
           )}
-          <input
-            ref={inputRef}
-            id={id}
-            type={effectiveType}
-            value={value}
-            onChange={onChange}
-            inputMode={inputMode}
-            autoComplete={autoComplete}
-            placeholder={placeholder}
-            autoFocus={autoFocus}
-            className="amani-field-input h-full w-full min-w-0 flex-1 border-none bg-transparent leading-none text-panel-ink shadow-none outline-none placeholder:text-panel-muted/50"
-            style={{ fontSize: 'var(--amani-input-font, 15px)' }}
-            aria-invalid={!!error}
-          />
+
+          <div className="relative h-full min-w-0 flex-1">
+            {/* Floating label: centred when empty, small on top when floated */}
+            <label
+              htmlFor={id}
+              className="pointer-events-none absolute left-0 transition-all duration-200"
+              style={{
+                top: floated ? '5px' : '50%',
+                transform: floated ? 'translateY(0)' : 'translateY(-50%)',
+                fontSize: floated ? '10px' : 'var(--amani-input-font, 15px)',
+                letterSpacing: floated ? '0.14em' : '0em',
+                textTransform: floated ? 'uppercase' : 'none',
+                color: error ? 'var(--color-danger)' : 'var(--color-panel-muted)',
+              }}
+            >
+              {label}
+            </label>
+
+            <input
+              ref={inputRef}
+              id={id}
+              type={effectiveType}
+              value={value}
+              onChange={onChange}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              inputMode={inputMode}
+              autoComplete={autoComplete}
+              autoFocus={autoFocus}
+              className="amani-field-input h-full w-full min-w-0 flex-1 border-none bg-transparent leading-none text-panel-ink shadow-none outline-none transition-[padding-top] duration-200"
+              style={{
+                fontSize: 'var(--amani-input-font, 15px)',
+                paddingTop: floated ? '15px' : '0px',
+              }}
+              aria-invalid={!!error}
+            />
+          </div>
+
           {eye && (
             <button
               type="button"
@@ -84,7 +114,7 @@ export default function Input({
         <p className="mt-1.5 text-[13px] text-danger" role="alert">
           {error}
         </p>
-      ) : hint ? (
+      ) : hint && focused ? (
         <p className="mt-1.5 text-[12px] text-panel-muted">{hint}</p>
       ) : null}
     </div>

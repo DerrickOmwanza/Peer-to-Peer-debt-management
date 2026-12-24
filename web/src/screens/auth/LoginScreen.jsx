@@ -229,7 +229,6 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
             icon={<MailIcon />}
             autoComplete="email"
             inputMode="email"
-            placeholder="you@example.com"
           />
           <Input
             label="Password"
@@ -240,7 +239,6 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
             icon={<PadlockIcon />}
             eye
             autoComplete="current-password"
-            placeholder="••••••••"
           />
 
           <div className="flex items-center justify-end" style={{ minHeight: 20 }}>
