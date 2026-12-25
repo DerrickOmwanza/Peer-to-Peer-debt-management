@@ -1,50 +1,38 @@
 /**
- * OTP delivery — email (nodemailer) + SMS (Africa's Talking).
+ * OTP delivery — SMTP email + Africa's Talking SMS.
  *
- * Each channel activates only when its credentials exist:
- *   email → EMAIL_USER + EMAIL_PASSWORD (real Gmail app password)
- *   sms   → AT_API_KEY + AT_USERNAME (Africa's Talking; sandbox works free
- *           for registered sandbox numbers)
+ * Production configuration is supplied only through deployment secrets:
+ *   Email: EMAIL_USER, EMAIL_PASSWORD (optionally EMAIL_HOST/PORT/SECURE/FROM)
+ *   SMS:   AT_API_KEY, AT_USERNAME, AT_ENVIRONMENT=production|sandbox
  *
- * When a channel is not configured, the code is logged to the server console.
- * For the PILOT, AUTH_DEV_EXPOSE_CODE=true additionally returns the code in
- * the API response (frontend shows a small "pilot mode" chip) so the whole
- * flow is testable without any provider account. Remove that flag for
- * production.
+ * OTP values are never written to logs. Development may expose a failed
+ * delivery only when AUTH_DEV_EXPOSE_CODE=true and NODE_ENV is not production.
  */
 
 const nodemailer = require('nodemailer');
 
-const EMAIL_CONFIGURED = (() => {
+function emailConfigured() {
   const user = process.env.EMAIL_USER || '';
   const pass = process.env.EMAIL_PASSWORD || '';
   return Boolean(user && pass) && !user.includes('your-email');
-})();
-
-const SMS_CONFIGURED = Boolean(process.env.AT_API_KEY && process.env.AT_USERNAME);
-
-/**
- * Pilot code exposure — DEVELOPMENT ONLY, by construction.
- * Even if AUTH_DEV_EXPOSE_CODE=true is set in production env vars, this
- * returns false whenever NODE_ENV=production (Vercel production sets it).
- * The on-screen pilot code can therefore never be enabled in production.
- */
-function exposeDevCode() {
-  return (
-    process.env.AUTH_DEV_EXPOSE_CODE === 'true' &&
-    process.env.NODE_ENV !== 'production'
-  );
 }
 
-/* ---------------- Email ---------------- */
+function smsConfigured() {
+  return Boolean(process.env.AT_API_KEY && process.env.AT_USERNAME);
+}
+
+function exposeDevCode() {
+  return process.env.AUTH_DEV_EXPOSE_CODE === 'true' && process.env.NODE_ENV !== 'production';
+}
 
 let transporter = null;
 function getTransporter() {
   if (!transporter) {
+    const port = Number(process.env.EMAIL_PORT || 587);
     transporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-      port: Number(process.env.EMAIL_PORT || 587),
-      secure: false,
+      port,
+      secure: process.env.EMAIL_SECURE === 'true' || port === 465,
       auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASSWORD },
       connectionTimeout: 8000,
       greetingTimeout: 8000,
@@ -55,44 +43,47 @@ function getTransporter() {
 }
 
 async function sendCodeEmail(identity, code) {
-  if (!EMAIL_CONFIGURED) {
-    console.log(`[OTP] Email not configured — code for ${identity}: ${code}`);
-    return { sent: false, reason: 'email-not-configured' };
-  }
+  if (!emailConfigured()) return { sent: false, reason: 'email-not-configured' };
   try {
-    await getTransporter().sendMail({
-      from: `"Amani" <${process.env.EMAIL_USER}>`,
+    const result = await getTransporter().sendMail({
+      from: process.env.EMAIL_FROM || `"Amani" <${process.env.EMAIL_USER}>`,
       to: identity,
-      subject: `Your Amani code: ${code}`,
-      text: `Your Amani verification code is ${code}. It expires in 10 minutes.`,
+      subject: 'Your Amani verification code',
+      text: `Your Amani verification code is ${code}. It expires in 10 minutes. If you did not request it, ignore this email.`,
       html: `<p>Your <strong>Amani</strong> verification code is</p>
-             <p style="font-size:28px;font-weight:600;letter-spacing:6px">${code}</p>
-             <p style="color:#6B7280">It expires in 10 minutes. If you didn't request it, ignore this email.</p>`,
+        <p style="font-size:28px;font-weight:600;letter-spacing:6px">${code}</p>
+        <p style="color:#6B7280">It expires in 10 minutes. If you didn't request it, ignore this email.</p>`,
     });
-    console.log(`[OTP] Email code sent to ${identity}`);
+    if (!result.accepted?.length || result.rejected?.length) {
+      return { sent: false, reason: 'email-rejected' };
+    }
+    console.info('[OTP] Email delivery accepted by SMTP');
     return { sent: true };
   } catch (err) {
-    console.error(`[OTP] Email send failed for ${identity}:`, err.message);
-    console.log(`[OTP] Fallback — code for ${identity}: ${code}`);
-    return { sent: false, reason: 'send-failed' };
+    console.error('[OTP] Email delivery failed:', err.message);
+    return { sent: false, reason: 'email-send-failed' };
   }
 }
 
-/* ---------------- SMS (Africa's Talking) ---------------- */
+function smsApiUrl() {
+  const environment = (process.env.AT_ENVIRONMENT || 'sandbox').toLowerCase();
+  if (environment !== 'sandbox' && environment !== 'production') {
+    throw new Error('AT_ENVIRONMENT must be sandbox or production');
+  }
+  const host = environment === 'production' ? 'api.africastalking.com' : 'api.sandbox.africastalking.com';
+  return `https://${host}/version1/messaging`;
+}
 
 async function sendCodeSms(identity, code) {
-  if (!SMS_CONFIGURED) {
-    console.log(`[OTP] SMS not configured — code for ${identity}: ${code}`);
-    return { sent: false, reason: 'sms-not-configured' };
-  }
+  if (!smsConfigured()) return { sent: false, reason: 'sms-not-configured' };
   try {
     const body = new URLSearchParams({
       username: process.env.AT_USERNAME,
       to: identity,
-      message: `Your Amani verification code is ${code}. Expires in 10 minutes.`,
+      message: `Your Amani verification code is ${code}. It expires in 10 minutes.`,
       ...(process.env.AT_SENDER_ID ? { from: process.env.AT_SENDER_ID } : {}),
     });
-    const res = await fetch('https://api.sandbox.africastalking.com/version1/messaging', {
+    const response = await fetch(smsApiUrl(), {
       method: 'POST',
       headers: {
         apiKey: process.env.AT_API_KEY,
@@ -101,54 +92,58 @@ async function sendCodeSms(identity, code) {
       },
       body,
     });
-    if (!res.ok) throw new Error(`AT responded ${res.status}`);
-    console.log(`[OTP] SMS code sent to ${identity}`);
+    if (!response.ok) throw new Error(`Africa's Talking responded ${response.status}`);
+
+    const payload = await response.json();
+    const recipients = payload.SMSMessageData?.Recipients || [];
+    const recipient = recipients.find((item) => item.number === identity) || recipients[0];
+    const statusCode = Number(recipient?.statusCode);
+    if (!recipient || ![100, 101, 102, 200].includes(statusCode)) {
+      console.error('[OTP] SMS provider did not accept delivery', {
+        statusCode: Number.isFinite(statusCode) ? statusCode : 'unknown',
+      });
+      return { sent: false, reason: 'sms-rejected' };
+    }
+    console.info('[OTP] SMS delivery accepted by Africa\'s Talking');
     return { sent: true };
   } catch (err) {
-    console.error(`[OTP] SMS send failed for ${identity}:`, err.message);
-    console.log(`[OTP] Fallback — code for ${identity}: ${code}`);
-    return { sent: false, reason: 'send-failed' };
+    console.error('[OTP] SMS delivery failed:', err.message);
+    return { sent: false, reason: 'sms-send-failed' };
   }
 }
-
-/* ---------------- Dispatch ---------------- */
 
 async function deliverCode(method, identity, code) {
-  const result =
-    method === 'phone'
-      ? await sendCodeSms(identity, code)
-      : await sendCodeEmail(identity, code);
-
-  return {
-    ...result,
-    devCode: exposeDevCode() && !result.sent ? code : undefined,
-  };
+  const result = method === 'phone'
+    ? await sendCodeSms(identity, code)
+    : await sendCodeEmail(identity, code);
+  return { ...result, devCode: exposeDevCode() && !result.sent ? code : undefined };
 }
 
-/* ---------------- Email verification link (completable later) ---------------- */
-
 async function sendVerificationEmail(identity, link) {
-  if (!EMAIL_CONFIGURED) {
-    console.log(`[OTP] Email not configured — verification link for ${identity}: ${link}`);
-    return false;
-  }
+  if (!emailConfigured()) return false;
   try {
-    await getTransporter().sendMail({
-      from: `"Amani" <${process.env.EMAIL_USER}>`,
+    const result = await getTransporter().sendMail({
+      from: process.env.EMAIL_FROM || `"Amani" <${process.env.EMAIL_USER}>`,
       to: identity,
       subject: 'Verify your Amani email',
       text: `Welcome to Amani. Verify your email: ${link} (valid 7 days). Your phone is already verified — you can sign in now and verify this email later.`,
       html: `<p>Welcome to <strong>Amani</strong>.</p>
-             <p>Your phone number is verified. Confirm this email whenever it suits you:</p>
-             <p><a href="${link}" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#5ED6C1;color:#06211C;font-weight:600;text-decoration:none">Verify my email</a></p>
-             <p style="color:#6B7280">Link valid 7 days. If you didn't create an Amani account, ignore this email.</p>`,
+        <p>Your phone number is verified. Confirm this email whenever it suits you:</p>
+        <p><a href="${link}" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#5ED6C1;color:#06211C;font-weight:600;text-decoration:none">Verify my email</a></p>
+        <p style="color:#6B7280">Link valid 7 days. If you didn't create an Amani account, ignore this email.</p>`,
     });
-    console.log(`[OTP] Verification email sent to ${identity}`);
-    return true;
+    return Boolean(result.accepted?.length && !result.rejected?.length);
   } catch (err) {
-    console.error(`[OTP] Verification email failed for ${identity}:`, err.message);
+    console.error('[OTP] Verification email delivery failed:', err.message);
     return false;
   }
 }
 
-module.exports = { deliverCode, sendVerificationEmail, EMAIL_CONFIGURED, SMS_CONFIGURED, exposeDevCode };
+module.exports = {
+  deliverCode,
+  sendVerificationEmail,
+  emailConfigured,
+  smsConfigured,
+  exposeDevCode,
+  smsApiUrl,
+};

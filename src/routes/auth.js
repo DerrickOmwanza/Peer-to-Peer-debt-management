@@ -67,14 +67,24 @@ async function startOtp(method, identity) {
   }
 
   const code = String(crypto.randomInt(100000, 999999));
-  await pool.query(
+  const inserted = await pool.query(
     `INSERT INTO verification_codes (identity, method, code_hash, expires_at)
-     VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes')`,
+     VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes')
+     RETURNING id`,
     [identity, method, sha256(code)]
   );
 
   const delivery = await deliverCode(method, identity, code);
-  return { status: 200, body: { sent: true, method, identity, devCode: delivery.devCode } };
+  if (!delivery.sent && !delivery.devCode) {
+    // Do not leave a valid but undelivered code active, and never claim that
+    // a provider accepted a message when delivery failed.
+    await pool.query('UPDATE verification_codes SET consumed_at = NOW() WHERE id = $1', [inserted.rows[0].id]);
+    return {
+      status: 503,
+      body: { error: 'We could not deliver your verification code. Please try again later.' },
+    };
+  }
+  return { status: 200, body: { sent: delivery.sent, method, identity, devCode: delivery.devCode } };
 }
 
 /** POST /auth/phone/start — send an SMS code (Africa's Talking when configured). */
