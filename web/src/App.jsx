@@ -36,6 +36,8 @@ import {
   detectBiometric,
   getBioStyle,
   hasEnrolledOnDevice,
+  prefetchAuthOptions,
+  prefetchRegisterOptions,
   registerBiometric,
   setBioStyle as persistBioStyle,
   startBiometricLogin,
@@ -187,19 +189,17 @@ export default function App() {
     [identity, method, authMode, signupPayload]
   );
 
-  /* Face ID sign-in: promise resolves true ONLY after the server has
-     verified the passkey signature. If the user dismisses the OS prompt
-     (NotAllowedError), stop the animation and return to the password flow. */
+  /* Face ID sign-in: resolves {status:'success'} ONLY after the server has
+     verified the passkey signature. Any failure resolves
+     {status:'failed', reason} so the card can show honest copy plus
+     Try again / Use password; a fresh challenge is prefetched for retry. */
   const faceAuthFactory = useCallback(
     () =>
       startBiometricLogin(bioStyle)
-        .then(() => true)
+        .then(() => ({ status: 'success' }))
         .catch((e) => {
-          if (e?.name === 'NotAllowedError') {
-            setStep('login');
-            setFocusSignal((s) => s + 1);
-          }
-          return false;
+          prefetchAuthOptions().catch(() => {});
+          return { status: 'failed', reason: e?.biometricReason || 'unknown' };
         }),
     [bioStyle]
   );
@@ -215,16 +215,17 @@ export default function App() {
     setFocusSignal((s) => s + 1);
   }, []);
 
-  /* Enrollment (after first sign-in): create this device's passkey. */
+  /* Enrollment (after first sign-in): create this device's passkey.
+     Same outcome contract as sign-in; "Not now" exits to prefs/home. */
   const enrollAuthFactory = useCallback(
     () =>
       registerBiometric(bioStyle)
-        .then(() => true)
+        .then(() => ({ status: 'success' }))
         .catch((e) => {
-          if (e?.name === 'NotAllowedError') setStep(authMode === 'signup' ? 'prefs' : 'home');
-          return false;
+          prefetchRegisterOptions().catch(() => {});
+          return { status: 'failed', reason: e?.biometricReason || 'unknown' };
         }),
-    [bioStyle, authMode]
+    [bioStyle]
   );
 
   const afterEnroll = useCallback(() => {
@@ -240,6 +241,9 @@ export default function App() {
     try {
       const det = await detectBiometric();
       if (det.platformAuthenticator && !hasEnrolledOnDevice(bioStyle)) {
+        // Fetch the enrollment challenge before the sheet opens so the
+        // device prompt can fire within a tick of the tap gesture.
+        prefetchRegisterOptions().catch(() => {});
         setEnrollAttempt((a) => a + 1);
         setStep('enroll');
         return;
@@ -322,6 +326,7 @@ export default function App() {
             key={`enroll-${enrollAttempt}`}
             style={bioStyle}
             title="Unlock faster with biometrics?"
+            cancelLabel="Not now"
             onStyleChange={changeBioStyle}
             authFactory={enrollAuthFactory}
             onDone={handleEnrollDone}

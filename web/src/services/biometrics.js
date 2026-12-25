@@ -125,66 +125,148 @@ function encodeAttestation(a) {
   };
 }
 
-/* ---------------- flows ---------------- */
+/* ---------------- error reasons (honest failure copy) ---------------- */
 
-/** Sign in with the enrolled passkey. Resolves { user }; stores the session. */
-export async function startBiometricLogin(kind = 'face') {
-  if (!('PublicKeyCredential' in window)) throw new Error('Passkeys are not supported on this device.');
-  const { data } = await api.post('/auth/webauthn/authenticate/options', {});
-  const o = data.options;
-
-  const assertion = await navigator.credentials.get({
-    publicKey: {
-      challenge: b64urlDecode(o.challenge),
-      rpId: o.rpId,
-      timeout: o.timeout || 60000,
-      userVerification: o.userVerification || 'preferred',
-      allowCredentials: (o.allowCredentials || []).map((c) => ({
-        id: b64urlDecode(c.id),
-        type: c.type,
-        transports: c.transports,
-      })),
-    },
-  });
-
-  const { data: res } = await api.post('/auth/webauthn/authenticate/verify', {
-    response: encodeAssertion(assertion),
-  });
-  storeSession(res.token, res.user);
-  return res.user;
+/** Tag any failure with a reason the UI can phrase honestly: cancelled |
+    unavailable | network | rejected. WebAuthn collapses user-cancel and
+    prompt timeout into NotAllowedError, so 'cancelled' copy covers both
+    ("cancelled or timed out") — never claim a face wasn't recognised. */
+function tagBiometricError(err) {
+  const e = err instanceof Error ? err : new Error(String(err || 'Biometric failed'));
+  if (!e.biometricReason) {
+    if (e.name === 'NotAllowedError') e.biometricReason = 'cancelled';
+    else if (e.name === 'InvalidStateError' || e.name === 'NotSupportedError' || e.name === 'SecurityError') {
+      e.biometricReason = 'unavailable';
+    } else if (e.response) e.biometricReason = 'rejected';
+    else e.biometricReason = 'network';
+  }
+  return e;
 }
 
-/** Enroll this device's passkey (must be signed in). */
-export async function registerBiometric(kind = 'face', label) {
-  if (!('PublicKeyCredential' in window)) throw new Error('Passkeys are not supported on this device.');
-  const { data } = await api.post('/auth/webauthn/register/options', {});
-  const o = data.options;
+function unavailableError(message) {
+  const e = new Error(message);
+  e.name = 'NotSupportedError';
+  e.biometricReason = 'unavailable';
+  return e;
+}
 
-  const credential = await navigator.credentials.create({
-    publicKey: {
-      challenge: b64urlDecode(o.challenge),
-      rp: o.rp,
-      user: {
-        id: b64urlDecode(o.user.id),
-        name: o.user.name,
-        displayName: o.user.displayName,
+/* ---------------- challenge prefetch ----------------
+   Strict browsers want credentials.get/create called inside (or a tick
+   after) the tap gesture; an awaited network round-trip breaks that.
+   Prefetching the one-time challenge (5-minute server TTL) keeps the
+   device prompt within a tick of the tap. The cache is consumed on use,
+   so retries always get a fresh challenge. */
+const OPTIONS_TTL_MS = 4 * 60 * 1000;
+const optionsCache = { auth: null, register: null };
+
+function prefetchOptions(kind) {
+  const cached = optionsCache[kind];
+  if (cached && Date.now() - cached.at < OPTIONS_TTL_MS) return cached.promise;
+  const path = kind === 'auth' ? '/auth/webauthn/authenticate/options' : '/auth/webauthn/register/options';
+  const entry = { at: Date.now(), promise: null };
+  entry.promise = api
+    .post(path, {}, { timeout: 15000 })
+    .then((r) => r.data)
+    .catch((err) => {
+      if (optionsCache[kind] === entry) optionsCache[kind] = null;
+      throw tagBiometricError(err);
+    });
+  optionsCache[kind] = entry;
+  return entry.promise;
+}
+
+/** Prefetch the login challenge (when Unlock appears / after a failed attempt). */
+export function prefetchAuthOptions() {
+  return prefetchOptions('auth');
+}
+
+/** Prefetch the enrollment challenge (before opening the enroll sheet). */
+export function prefetchRegisterOptions() {
+  return prefetchOptions('register');
+}
+
+function takeOptions(kind) {
+  const cached = optionsCache[kind];
+  if (cached) {
+    optionsCache[kind] = null; // consume: every attempt uses its own challenge
+    if (Date.now() - cached.at < OPTIONS_TTL_MS) return cached.promise;
+  }
+  return prefetchOptions(kind);
+}
+
+/* ---------------- flows ---------------- */
+
+/** Sign in with the enrolled passkey. Resolves { user }; stores the session.
+    Throws a tagged error (err.biometricReason) on failure. */
+export async function startBiometricLogin(kind = 'face') {
+  try {
+    if (!('PublicKeyCredential' in window)) throw unavailableError('Passkeys are not supported on this device.');
+    const data = await takeOptions('auth');
+    const o = data.options;
+
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: b64urlDecode(o.challenge),
+        rpId: o.rpId,
+        timeout: o.timeout || 60000,
+        userVerification: o.userVerification || 'preferred',
+        allowCredentials: (o.allowCredentials || []).map((c) => ({
+          id: b64urlDecode(c.id),
+          type: c.type,
+          transports: c.transports,
+        })),
       },
-      pubKeyCredParams: o.pubKeyCredParams,
-      timeout: o.timeout || 60000,
-      attestation: o.attestation || 'none',
-      authenticatorSelection: o.authenticatorSelection,
-      excludeCredentials: (o.excludeCredentials || []).map((c) => ({
-        id: b64urlDecode(c.id),
-        type: c.type,
-        transports: c.transports,
-      })),
-    },
-  });
+    });
 
-  const { data: res } = await api.post('/auth/webauthn/register/verify', {
-    response: encodeAttestation(credential),
-    label: label || biometricLabel(kind),
-  });
-  setEnrolledOnDevice(kind);
-  return res;
+    const { data: res } = await api.post(
+      '/auth/webauthn/authenticate/verify',
+      { response: encodeAssertion(assertion) },
+      { timeout: 15000 }
+    );
+    storeSession(res.token, res.user);
+    return res.user;
+  } catch (err) {
+    throw tagBiometricError(err);
+  }
+}
+
+/** Enroll this device's passkey (must be signed in).
+    Throws a tagged error (err.biometricReason) on failure. */
+export async function registerBiometric(kind = 'face', label) {
+  try {
+    if (!('PublicKeyCredential' in window)) throw unavailableError('Passkeys are not supported on this device.');
+    const data = await takeOptions('register');
+    const o = data.options;
+
+    const credential = await navigator.credentials.create({
+      publicKey: {
+        challenge: b64urlDecode(o.challenge),
+        rp: o.rp,
+        user: {
+          id: b64urlDecode(o.user.id),
+          name: o.user.name,
+          displayName: o.user.displayName,
+        },
+        pubKeyCredParams: o.pubKeyCredParams,
+        timeout: o.timeout || 60000,
+        attestation: o.attestation || 'none',
+        authenticatorSelection: o.authenticatorSelection,
+        excludeCredentials: (o.excludeCredentials || []).map((c) => ({
+          id: b64urlDecode(c.id),
+          type: c.type,
+          transports: c.transports,
+        })),
+      },
+    });
+
+    const { data: res } = await api.post(
+      '/auth/webauthn/register/verify',
+      { response: encodeAttestation(credential), label: label || biometricLabel(kind) },
+      { timeout: 15000 }
+    );
+    setEnrolledOnDevice(kind);
+    return res;
+  } catch (err) {
+    throw tagBiometricError(err);
+  }
 }

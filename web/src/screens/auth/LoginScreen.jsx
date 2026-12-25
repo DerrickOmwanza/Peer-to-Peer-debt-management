@@ -22,7 +22,7 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { AppleIcon, GoogleIcon, MailIcon, PadlockIcon, PhoneIcon } from '../../components/ui/icons';
 import { loginWithPassword, startEmail, validateEmail } from '../../services/authService';
-import { biometricLabel, detectBiometric, getBioStyle, hasEnrolledOnDevice } from '../../services/biometrics';
+import { biometricLabel, detectBiometric, getBioStyle, hasEnrolledOnDevice, prefetchAuthOptions } from '../../services/biometrics';
 import { isAppleDevice } from '../../lib/device';
 import useWindowSize from '../../lib/useWindowSize';
 import { LAST_USED_KEY, MOTION, computeAuthLayout } from '../../lib/constants';
@@ -87,7 +87,11 @@ export default function LoginScreen({ onLogin, onOAuth, onPhone, onSignup, onFor
   useEffect(() => {
     let alive = true;
     detectBiometric().then((r) => {
-      if (alive && r.platformAuthenticator && hasEnrolledOnDevice(bioKind)) setFaceAvailable(true);
+      if (alive && r.platformAuthenticator && hasEnrolledOnDevice(bioKind)) {
+        setFaceAvailable(true);
+        // Challenge ready before the tap, so the device prompt stays in-gesture.
+        prefetchAuthOptions().catch(() => {});
+      }
     });
     return () => {
       alive = false;

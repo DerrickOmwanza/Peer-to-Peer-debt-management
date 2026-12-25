@@ -1,18 +1,22 @@
 /**
- * createFaceID — ported verbatim from amani-faceid.html (do not redraw).
+ * createFaceID — artwork ported from amani-faceid.html; the start/timeline
+ * logic is reworked to follow the real auth state (no fixed minimum waits,
+ * honest failure copy, retry).
  *
  * Usage:
- *   const face = createFaceID(host, { onDone, onCancel, speed });
- *   face.start(authPromise); // resolves true ONLY after server verification
- *   face.stop();             // cancel (also called by the card's button)
+ *   const face = createFaceID(host, { onDone, onCancel, onRetry, cancelLabel, speed });
+ *   face.start(authPromise); // resolves true / {status:'success'} ONLY after
+ *                            // server verification; {status:'failed', reason}
+ *                            // or a tagged rejection shows the failed state
+ *   face.stop();             // cancel (also called by the card's buttons)
  *
+ * States: waiting (scanning loop, unbounded) → success (~1s) → onDone, or
+ * failed (Try again / cancelLabel) with a reason-specific message.
  * The card DOM (.fid) is built into `host`; styles live in index.css.
- * The mesh, morph, curl-to-sphere, meridian→tick bend and all timings
- * below are exactly as authored — animation logic is not modified.
  */
-export function createFaceID(host, { onDone = () => {}, onCancel = () => {}, speed = () => 1 } = {}) {
-  host.innerHTML = '<div class="fid"><canvas></canvas><p aria-live="polite"></p><button>Cancel</button></div>';
-  const card = host.firstChild, cv = card.querySelector('canvas'), label = card.querySelector('p'), btn = card.querySelector('button');
+export function createFaceID(host, { onDone = () => {}, onCancel = () => {}, onRetry = () => {}, cancelLabel = 'Use password', speed = () => 1 } = {}) {
+  host.innerHTML = '<div class="fid"><canvas></canvas><p aria-live="polite"></p><button class="retry" style="display:none">Try again</button><button class="cancel">Cancel</button></div>';
+  const card = host.firstChild, cv = card.querySelector('canvas'), label = card.querySelector('p'), btn = card.querySelector('.cancel'), retryBtn = card.querySelector('.retry');
   const g = cv.getContext('2d'), dpr = devicePixelRatio || 1;
   cv.width = cv.height = 280 * dpr;
   const TEAL = '94,214,193', RED = '242,125,125', INK = '205,255,244';
@@ -140,26 +144,40 @@ export function createFaceID(host, { onDone = () => {}, onCancel = () => {}, spe
   }
 
   // ---- timeline ----
+  // Honest copy per failure reason — we only know what the device/server told us.
+  const FAIL_TEXT = {
+    cancelled: 'Scan cancelled or timed out',
+    timeout: 'Timed out — no scan detected',
+    network: 'No connection — check your network',
+    rejected: 'Verification failed — try again',
+    unavailable: "Biometrics aren't set up on this device",
+    unknown: 'Verification failed — try again',
+  };
+  const normalize = (v) =>
+    v === true || v?.status === 'success'
+      ? { status: 'success' }
+      : { status: 'failed', reason: (v && v.reason) || 'unknown' };
   let raf, result, run = 0;
   function start(auth) {
     cancelAnimationFrame(raf);
     const id = ++run; result = null; let t = 0, last = performance.now(), end = null;
-    auth.then(ok => ok === true, () => false).then(ok => { if (id === run) result = ok; });
-    card.classList.add('on'); btn.textContent = 'Cancel'; label.style.color = '';
+    Promise.resolve(auth).then(normalize, (e) => ({ status: 'failed', reason: (e && (e.reason || e.biometricReason)) || 'unknown' }))
+      .then((o) => { if (id === run) result = o; });
+    card.classList.add('on'); btn.textContent = 'Cancel'; btn.style.display = ''; retryBtn.style.display = 'none'; label.style.color = '';
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     (function draw(now) {
       t += Math.min(.05, Math.max(0, (now - last) / 1000)) * speed(); last = now;
-      if (end === null && result !== null && t >= (still ? .2 : 3)) end = t;
-      const e = end === null ? 0 : t - end, ok = result === true, failed = end !== null && !ok;
+      if (end === null && result !== null) end = t; // no minimum wait: react to the real result
+      const e = end === null ? 0 : t - end, ok = result?.status === 'success' && end !== null, failed = end !== null && !ok;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, 280, 280);
       ball = ok && end !== null ? ease(e / .45) : 0;
       yaw = still ? 0 : .55 * Math.sin((t - 1.4) * 2.4) * ease((t - 1.4) / .4) * (failed ? 1 - ease(e / .4) : 1);
       const color = failed ? RED : TEAL;
       if (ok && end !== null && (still || e > .45)) {
-        const tick = still ? 1 : ease((e - 1.45) / .35);
+        const tick = still ? 1 : ease((e - .45) / .35);
         frame(TEAL, 1); orb(e, tick); label.textContent = tick > .5 ? 'Unlocked' : 'Processing';
-        if (tick === 1) btn.textContent = '';
-        if (e > (still ? .6 : 2.4)) { card.classList.remove('on'); onDone(); return; }
+        if (tick === 1) { btn.textContent = ''; retryBtn.style.display = 'none'; }
+        if (e > (still ? .6 : 1.15)) { card.classList.remove('on'); onDone(); return; }
       } else {
         const morph = still ? 1 : ease((t - .4) / .6);
         const reveal = still || failed ? 2 : mix(-1.2, 1.2, clamp((t - 1) / .4));
@@ -171,13 +189,14 @@ export function createFaceID(host, { onDone = () => {}, onCancel = () => {}, spe
           g.shadowColor = `rgb(${INK})`; g.shadowBlur = 8; path(line, `rgb(${INK})`, 1.5); g.shadowBlur = 0;
         }
         frame(color, ball);
-        label.textContent = failed ? 'Not recognised' : ball ? 'Processing' : t > .7 ? 'Scanning' : '';
-        if (failed) { label.style.color = `rgb(${RED})`; btn.textContent = 'Use password'; return; }
+        label.textContent = failed ? (FAIL_TEXT[result?.reason] || FAIL_TEXT.unknown) : ball ? 'Processing' : t > .7 ? 'Scanning' : '';
+        if (failed) { label.style.color = `rgb(${RED})`; btn.textContent = cancelLabel; retryBtn.style.display = ''; return; }
       }
       raf = requestAnimationFrame(draw);
     })(last);
   }
-  function stop() { run++; cancelAnimationFrame(raf); card.classList.remove('on'); }
+  function stop() { run++; cancelAnimationFrame(raf); card.classList.remove('on'); retryBtn.style.display = 'none'; }
   btn.onclick = () => { stop(); onCancel(); };
+  retryBtn.onclick = () => { retryBtn.style.display = 'none'; onRetry(); };
   return {start, stop};
 }
