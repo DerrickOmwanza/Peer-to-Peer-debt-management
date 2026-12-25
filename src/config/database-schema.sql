@@ -1,12 +1,11 @@
--- Drop tables if they exist (for testing)
-DROP TABLE IF EXISTS notifications CASCADE;
-DROP TABLE IF EXISTS repayments CASCADE;
-DROP TABLE IF EXISTS transactions CASCADE;
-DROP TABLE IF EXISTS loans CASCADE;
-DROP TABLE IF EXISTS users CASCADE;
+-- Non-destructive schema: safe to re-run. This file must NEVER drop tables —
+-- scripts/init-db.js executes it against whatever database .env points to,
+-- which in local testing is production Neon. (Previously this file began
+-- with DROP TABLE ... CASCADE statements that wiped all accounts/loans
+-- every time db:init ran.)
 
 -- Users Table
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   phone_number VARCHAR(20) UNIQUE NOT NULL,
   full_name VARCHAR(255) NOT NULL,
@@ -24,7 +23,7 @@ CREATE TABLE users (
 );
 
 -- Loans Table (debt agreements)
-CREATE TABLE loans (
+CREATE TABLE IF NOT EXISTS loans (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   borrower_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   lender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -40,7 +39,7 @@ CREATE TABLE loans (
 );
 
 -- Transactions Table (incoming transactions that trigger repayment)
-CREATE TABLE transactions (
+CREATE TABLE IF NOT EXISTS transactions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   amount DECIMAL(15, 2) NOT NULL,
@@ -51,7 +50,7 @@ CREATE TABLE transactions (
 );
 
 -- Repayments Table (recorded repayments)
-CREATE TABLE repayments (
+CREATE TABLE IF NOT EXISTS repayments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   loan_id UUID NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
   amount_deducted DECIMAL(15, 2) NOT NULL,
@@ -62,7 +61,7 @@ CREATE TABLE repayments (
 );
 
 -- Notifications Table
-CREATE TABLE notifications (
+CREATE TABLE IF NOT EXISTS notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   loan_id UUID REFERENCES loans(id) ON DELETE SET NULL,
@@ -75,9 +74,9 @@ CREATE TABLE notifications (
 );
 
 -- Indexes for faster queries
-CREATE INDEX idx_loans_borrower ON loans(borrower_id);
-CREATE INDEX idx_loans_lender ON loans(lender_id);
-CREATE INDEX idx_loans_status ON loans(status);
-CREATE INDEX idx_transactions_user ON transactions(user_id);
-CREATE INDEX idx_repayments_loan ON repayments(loan_id);
-CREATE INDEX idx_notifications_user ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_loans_borrower ON loans(borrower_id);
+CREATE INDEX IF NOT EXISTS idx_loans_lender ON loans(lender_id);
+CREATE INDEX IF NOT EXISTS idx_loans_status ON loans(status);
+CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_repayments_loan ON repayments(loan_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);

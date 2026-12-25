@@ -5,6 +5,16 @@ require('dotenv').config();
 
 async function initializeDatabase() {
   try {
+    // Safety guard: local .env may point at production Neon. The schema is
+    // non-destructive, but refuse to init a hosted/production database
+    // unless explicitly overridden — db:init is for local databases only.
+    const host = process.env.DB_HOST || '';
+    if (host.includes('neon') && process.env.ALLOW_PROD_INIT !== 'true') {
+      console.error('✗ Refusing to run db:init against a Neon (production) database.');
+      console.error('  Point DB_HOST/DB_* in .env at a LOCAL PostgreSQL for development,');
+      console.error('  or set ALLOW_PROD_INIT=true if you really mean production.');
+      process.exit(1);
+    }
     console.log('🔧 Initializing database...');
     
     // Test connection first
