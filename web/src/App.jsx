@@ -127,15 +127,22 @@ export default function App() {
     setStep('code');
   }, []);
 
-  /* signup form submitted → phone code sent; payload rides along to
-     /auth/signup/complete after the code verifies. */
-  const handleSignupCodeSent = useCallback((payload, pilotCode) => {
+  /* Signup starts with SMS and transparently uses email if SMS is rejected. */
+  const handleSignupCodeSent = useCallback((payload, delivery) => {
     setSignupPayload(payload);
     setAuthMode('signup');
-    setIdentity(payload.phone);
-    setMethod('phone');
-    setDevCode(pilotCode ?? null);
+    setIdentity(delivery.identity);
+    setMethod(delivery.method);
+    setDevCode(delivery.devCode ?? null);
+    setErrorCount(0);
     setStep('code');
+  }, []);
+
+  const handleSignupEmailFallback = useCallback((delivery) => {
+    setIdentity(delivery.identity);
+    setMethod(delivery.method);
+    setDevCode(delivery.devCode ?? null);
+    setErrorCount(0);
   }, []);
 
   /* phone icon: passwordless — code straight to the phone */
@@ -167,7 +174,7 @@ export default function App() {
       setStep('checking');
       try {
         if (authMode === 'signup' && signupPayload) {
-          await completeSignup({ ...signupPayload, code });
+          await completeSignup({ ...signupPayload, code, verification_method: method });
         } else {
           await verifyCode(identity, method, code);
         }
@@ -282,11 +289,15 @@ export default function App() {
       case 'code':
         return (
           <CodeScreen
-            key={`code-${errorCount}`} // remount per error → shake + clear + refocus
+            key={`code-${method}-${errorCount}`} // remount on channel/error → clear and refocus
             method={method}
             identity={identity}
             errorCount={errorCount}
             devCode={devCode}
+            skipInitialSend={Boolean(signupPayload)}
+            signup={Boolean(signupPayload)}
+            fallbackEmail={signupPayload && method === 'phone' ? signupPayload.email : null}
+            onFallbackEmail={handleSignupEmailFallback}
             onBack={() => setStep(signupPayload ? 'signup' : method === 'phone' ? 'input' : 'login')}
             onVerify={handleVerify}
           />
@@ -337,7 +348,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
           >
-            <AuthLayout signupMode={step === 'signup'}>
+            <AuthLayout signupMode={step === 'signup'} scrollable={step === 'home'}>
               <motion.div {...MOTION.step} className="flex w-full flex-1 flex-col">
                 {renderStep()}
               </motion.div>

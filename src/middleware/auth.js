@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const pool = require('../config/database');
 
 function verifyToken(req, res, next) {
   try {
@@ -18,4 +19,24 @@ function verifyToken(req, res, next) {
   }
 }
 
-module.exports = { verifyToken };
+async function requireVerifiedPhone(req, res, next) {
+  try {
+    const result = await pool.query(
+      'SELECT phone_verified_at FROM users WHERE id = $1',
+      [req.user.id]
+    );
+    if (!result.rows[0]) return res.status(401).json({ error: 'Account not found.' });
+    if (!result.rows[0].phone_verified_at) {
+      return res.status(403).json({
+        code: 'PHONE_VERIFICATION_REQUIRED',
+        error: 'Verify your phone number before using money features.',
+      });
+    }
+    return next();
+  } catch (err) {
+    console.error('[auth/phone-gate]', err);
+    return res.status(500).json({ error: 'Could not verify account status.' });
+  }
+}
+
+module.exports = { verifyToken, requireVerifiedPhone };

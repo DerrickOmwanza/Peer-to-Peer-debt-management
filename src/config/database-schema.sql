@@ -14,6 +14,11 @@ CREATE TABLE users (
   password_hash VARCHAR(255) NOT NULL,
   wallet_balance DECIMAL(15, 2) DEFAULT 0.00,
   status VARCHAR(20) DEFAULT 'active',
+  phone_verified_at TIMESTAMPTZ,
+  email_verified_at TIMESTAMPTZ,
+  terms_accepted_at TIMESTAMPTZ,
+  role_preference VARCHAR(20),
+  reminder_preference VARCHAR(20),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

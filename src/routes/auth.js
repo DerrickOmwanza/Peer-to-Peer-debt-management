@@ -37,6 +37,9 @@ function publicUser(user) {
     full_name: user.full_name,
     email: user.email,
     wallet_balance: user.wallet_balance,
+    phone_verified_at: user.phone_verified_at || null,
+    email_verified_at: user.email_verified_at || null,
+    status: user.status,
   };
 }
 
@@ -63,7 +66,11 @@ async function startOtp(method, identity) {
     [identity, method]
   );
   if (recent.rows.length > 0) {
-    return { status: 429, body: { error: 'Wait a moment before requesting a new code.' } };
+    return {
+      status: 429,
+      activeCode: true,
+      body: { error: 'Wait a moment before requesting a new code.' },
+    };
   }
 
   const code = String(crypto.randomInt(100000, 999999));
@@ -108,6 +115,69 @@ router.post('/phone/start', async (req, res) => {
   } catch (err) {
     console.error('[auth/phone/start]', err);
     res.status(500).json({ error: 'Could not send code' });
+  }
+});
+
+/**
+ * POST /auth/signup/start — try SMS first, then automatically fall back to
+ * email if the SMS provider rejects the request. The client receives the
+ * actual channel so verification cannot confuse email proof with phone proof.
+ */
+router.post('/signup/start', async (req, res) => {
+  try {
+    const { phone, email } = req.body;
+    const normalizedPhone = normalizePhoneNumber(phone);
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!/^\+254[17]\d{8}$/.test(normalizedPhone || '')) {
+      return res.status(400).json({ error: 'Enter a valid Kenyan phone number.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+    if (await rateLimited(`signup-start:${req.ip}`, 5, 300)) {
+      return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+    }
+
+    const duplicate = (
+      await pool.query(
+        'SELECT phone_number, email FROM users WHERE phone_number = $1 OR LOWER(email) = $2',
+        [normalizedPhone, cleanEmail]
+      )
+    ).rows[0];
+    if (duplicate) {
+      return res.status(409).json({
+        error: duplicate.phone_number === normalizedPhone
+          ? 'An account with this phone number already exists. Log in instead.'
+          : 'An account with this email already exists. Log in instead.',
+      });
+    }
+
+    const sms = await startOtp('phone', normalizedPhone);
+    if (sms.status === 200) return res.status(200).json(sms.body);
+    if (sms.activeCode) {
+      return res.status(200).json({ sent: true, method: 'phone', identity: normalizedPhone });
+    }
+    if (sms.status !== 503) return res.status(sms.status).json(sms.body);
+
+    const emailDelivery = await startOtp('email', cleanEmail);
+    if (emailDelivery.status === 200 || emailDelivery.activeCode) {
+      return res.status(200).json({
+        sent: true,
+        method: 'email',
+        identity: cleanEmail,
+        devCode: emailDelivery.body?.devCode,
+        fallback: true,
+        cooldown: Boolean(emailDelivery.activeCode),
+        message: 'SMS could not be delivered, so we sent a code to your email. Your phone will remain unverified until you verify it.',
+      });
+    }
+    if (emailDelivery.status !== 503) return res.status(emailDelivery.status).json(emailDelivery.body);
+    return res.status(503).json({
+      error: 'We could not deliver a code by SMS or email. Please try again later.',
+    });
+  } catch (err) {
+    console.error('[auth/signup/start]', err);
+    return res.status(500).json({ error: 'Could not start sign up verification' });
   }
 });
 
@@ -188,8 +258,8 @@ router.post('/verify', async (req, res) => {
         const name = `Amani ${normalizedIdentity.slice(-4)}`;
         user = (
           await pool.query(
-            `INSERT INTO users (id, phone_number, full_name, email, wallet_balance)
-             VALUES ($1, $2, $3, $4, 0) RETURNING *`,
+            `INSERT INTO users (id, phone_number, full_name, email, wallet_balance, phone_verified_at, status)
+             VALUES ($1, $2, $3, $4, 0, NOW(), 'active') RETURNING *`,
             [uuidv4(), normalizedIdentity, name, placeholderEmail]
           )
         ).rows[0];
@@ -200,12 +270,36 @@ router.post('/verify', async (req, res) => {
           : `Amani User`;
         user = (
           await pool.query(
-            `INSERT INTO users (id, full_name, email, wallet_balance)
-             VALUES ($1, $2, $3, 0) RETURNING *`,
+            `INSERT INTO users (id, full_name, email, wallet_balance, email_verified_at, status)
+             VALUES ($1, $2, $3, 0, NOW(), 'pending_phone') RETURNING *`,
             [uuidv4(), name, normalizedIdentity]
           )
         ).rows[0];
       }
+    }
+
+    if (method === 'phone') {
+      user = (
+        await pool.query(
+          `UPDATE users
+           SET phone_verified_at = COALESCE(phone_verified_at, NOW()),
+               status = CASE WHEN email_verified_at IS NOT NULL OR email LIKE '%@phone.amani' THEN 'active' ELSE 'pending_email' END,
+               updated_at = NOW()
+           WHERE id = $1 RETURNING *`,
+          [user.id]
+        )
+      ).rows[0];
+    } else {
+      user = (
+        await pool.query(
+          `UPDATE users
+           SET email_verified_at = COALESCE(email_verified_at, NOW()),
+               status = CASE WHEN phone_verified_at IS NOT NULL THEN 'active' ELSE COALESCE(status, 'pending_phone') END,
+               updated_at = NOW()
+           WHERE id = $1 RETURNING *`,
+          [user.id]
+        )
+      ).rows[0];
     }
 
     res.json({
@@ -230,10 +324,13 @@ router.post('/verify', async (req, res) => {
  */
 router.post('/signup/complete', async (req, res) => {
   try {
-    const { full_name, phone, email, password, code, terms_accepted } = req.body;
+    const { full_name, phone, email, password, code, terms_accepted, verification_method = 'phone' } = req.body;
 
     if (!full_name?.trim() || !phone || !email || !password || !code) {
       return res.status(400).json({ error: 'Missing required fields' });
+    }
+    if (!['phone', 'email'].includes(verification_method)) {
+      return res.status(400).json({ error: 'Invalid verification method.' });
     }
     if (terms_accepted !== true) {
       return res.status(400).json({ error: 'Please accept the Terms and Privacy Policy.' });
@@ -270,38 +367,90 @@ router.post('/signup/complete', async (req, res) => {
       });
     }
 
-    const otp = await consumeOtp(normalizedPhone, 'phone', code);
+    const otpIdentity = verification_method === 'phone' ? normalizedPhone : cleanEmail;
+    const otp = await consumeOtp(otpIdentity, verification_method, code);
     if (!otp.ok) return res.status(otp.status).json({ error: otp.error });
 
     const passwordHash = await bcrypt.hash(String(password), 10);
     const user = (
       await pool.query(
-        `INSERT INTO users (id, phone_number, full_name, email, password_hash, wallet_balance, status, terms_accepted_at)
-         VALUES ($1, $2, $3, $4, $5, 0, 'pending_email', NOW()) RETURNING *`,
-        [uuidv4(), normalizedPhone, full_name.trim(), cleanEmail, passwordHash]
+        `INSERT INTO users (
+           id, phone_number, full_name, email, password_hash, wallet_balance,
+           status, terms_accepted_at, phone_verified_at, email_verified_at
+         ) VALUES (
+           $1, $2, $3, $4, $5, 0, $6, NOW(), $7, $8
+         ) RETURNING *`,
+        [
+          uuidv4(),
+          normalizedPhone,
+          full_name.trim(),
+          cleanEmail,
+          passwordHash,
+          verification_method === 'phone' ? 'pending_email' : 'pending_phone',
+          verification_method === 'phone' ? new Date() : null,
+          verification_method === 'email' ? new Date() : null,
+        ]
       )
     ).rows[0];
 
-    const base = `${req.protocol}://${req.get('host')}`;
-    const verifyTokenEmail = jwt.sign(
-      { id: user.id, purpose: 'email-verify' },
-      process.env.JWT_SECRET || 'secret',
-      { expiresIn: '7d' }
-    );
-    const emailSent = await sendVerificationEmail(
-      cleanEmail,
-      `${base}/api/auth/email-verify?token=${verifyTokenEmail}`
-    );
+    let emailSent = true;
+    if (verification_method === 'phone') {
+      const base = `${req.protocol}://${req.get('host')}`;
+      const verifyTokenEmail = jwt.sign(
+        { id: user.id, purpose: 'email-verify' },
+        process.env.JWT_SECRET || 'secret',
+        { expiresIn: '7d' }
+      );
+      emailSent = await sendVerificationEmail(
+        cleanEmail,
+        `${base}/api/auth/email-verify?token=${verifyTokenEmail}`
+      );
+    }
 
     res.status(201).json({
       message: 'Account created',
       token: otpTokenFor(user),
       user: publicUser(user),
       emailVerificationSent: emailSent,
+      phoneVerified: verification_method === 'phone',
     });
   } catch (err) {
     console.error('[auth/signup/complete]', err);
     res.status(500).json({ error: 'Sign up failed' });
+  }
+});
+
+/** POST /auth/phone/verify — verify the signed-in user's registered phone. */
+router.post('/phone/verify', verifyToken, async (req, res) => {
+  try {
+    if (!/^\d{6}$/.test(String(req.body.code || ''))) {
+      return res.status(400).json({ error: 'Enter the six-digit verification code.' });
+    }
+    const user = (await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id])).rows[0];
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (!user.phone_number) return res.status(400).json({ error: 'Add a phone number before verifying it.' });
+    if (user.phone_verified_at) return res.json({ verified: true, user: publicUser(user) });
+    if (await rateLimited(`phone-verify:${user.id}:${req.ip}`, 8, 300)) {
+      return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+    }
+
+    const otp = await consumeOtp(user.phone_number, 'phone', req.body.code);
+    if (!otp.ok) return res.status(otp.status).json({ error: otp.error });
+
+    const verifiedUser = (
+      await pool.query(
+        `UPDATE users
+         SET phone_verified_at = NOW(),
+             status = CASE WHEN email_verified_at IS NOT NULL OR email LIKE '%@phone.amani' THEN 'active' ELSE 'pending_email' END,
+             updated_at = NOW()
+         WHERE id = $1 RETURNING *`,
+        [user.id]
+      )
+    ).rows[0];
+    return res.json({ verified: true, user: publicUser(verifiedUser) });
+  } catch (err) {
+    console.error('[auth/phone/verify]', err);
+    return res.status(500).json({ error: 'Could not verify phone number.' });
   }
 });
 
@@ -318,7 +467,10 @@ router.get('/email-verify', async (req, res) => {
     const decoded = jwt.verify(req.query.token || '', process.env.JWT_SECRET || 'secret');
     if (decoded.purpose !== 'email-verify') throw new Error('bad purpose');
     await pool.query(
-      `UPDATE users SET email_verified_at = NOW(), status = 'active' WHERE id = $1`,
+      `UPDATE users
+       SET email_verified_at = NOW(),
+           status = CASE WHEN phone_verified_at IS NOT NULL OR email LIKE '%@phone.amani' THEN 'active' ELSE 'pending_phone' END
+       WHERE id = $1`,
       [decoded.id]
     );
     return page('ok', 'Your email is verified. You can close this tab and return to Amani.', true);

@@ -18,7 +18,7 @@ import Logo from '../brand/Logo';
 import useWindowSize from '../../lib/useWindowSize';
 import { LAYOUT, computeAuthLayout } from '../../lib/constants';
 
-export default function AuthLayout({ children, signupMode = false }) {
+export default function AuthLayout({ children, signupMode = false, scrollable = false }) {
   const { w, h } = useWindowSize();
   const m = computeAuthLayout(w, h);
 
@@ -42,7 +42,7 @@ export default function AuthLayout({ children, signupMode = false }) {
     return () => vv.removeEventListener('resize', onResize);
   }, []);
 
-  const allowScroll = kbOpen || m.shortLandscape;
+  const allowScroll = scrollable || kbOpen || m.shortLandscape;
 
   /* Design tokens for the whole auth flow (desktop/SE = today's exact sizes). */
   const vars = {

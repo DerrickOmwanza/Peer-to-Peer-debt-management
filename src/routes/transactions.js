@@ -2,10 +2,10 @@ const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, requireVerifiedPhone } = require('../middleware/auth');
 
 // Simulate incoming transaction (mock M-PESA)
-router.post('/incoming', verifyToken, async (req, res) => {
+router.post('/incoming', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
     const { amount, source_phone, description } = req.body;
     

@@ -117,7 +117,7 @@ export const MOTION = {
 
 export const TIMING = {
   mockDelay: 700, // mock authService latency
-  resendSeconds: 30, // OTP resend countdown
+  resendSeconds: 40, // matches the backend's OTP resend cooldown
   successHold: 1000, // success screen → auto-continue
 };
 

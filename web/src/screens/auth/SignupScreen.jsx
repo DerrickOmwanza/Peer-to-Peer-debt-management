@@ -12,7 +12,7 @@ import { useState } from 'react';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { ArrowLeftIcon, MailIcon, PadlockIcon, PersonIcon, PhoneIcon } from '../../components/ui/icons';
-import { normalizePhone, startPhone, validateEmail } from '../../services/authService';
+import { normalizePhone, startSignup, validateEmail } from '../../services/authService';
 
 export default function SignupScreen({ onBack, onCodeSent }) {
   const [step, setStep] = useState(1);
@@ -53,15 +53,15 @@ export default function SignupScreen({ onBack, onCodeSent }) {
     const normalizedPhone = normalizePhone(form.phone);
     setLoading(true);
     try {
-      const { identity, devCode } = await startPhone(normalizedPhone);
+      const delivery = await startSignup(normalizedPhone, form.email);
       onCodeSent(
         {
           full_name: form.full_name.trim(),
-          phone: identity,
-          email: form.email.trim(),
+          phone: normalizedPhone,
+          email: form.email.trim().toLowerCase(),
           password: form.password,
         },
-        devCode
+        delivery
       );
     } catch (err) {
       setFormError(err.response?.data?.error || err.message);

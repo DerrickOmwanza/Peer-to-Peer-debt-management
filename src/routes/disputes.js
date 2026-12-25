@@ -7,7 +7,7 @@ const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, requireVerifiedPhone } = require('../middleware/auth');
 const { analyzeDispute } = require('../services/geminiService');
 
 /**
@@ -42,7 +42,7 @@ router.get('/', verifyToken, async (req, res) => {
  *   "evidence": { photos: [], messages: [], documents: [] }
  * }
  */
-router.post('/create', verifyToken, async (req, res) => {
+router.post('/create', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
     const { loan_id, reason, evidence } = req.body;
 
@@ -242,7 +242,7 @@ router.get('/loan/:loanId', verifyToken, async (req, res) => {
  *   "status": "resolved|escalated"
  * }
  */
-router.patch('/:disputeId/resolve', verifyToken, async (req, res) => {
+router.patch('/:disputeId/resolve', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
     const { disputeId } = req.params;
     const { resolution, status = 'resolved' } = req.body;

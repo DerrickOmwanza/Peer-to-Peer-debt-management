@@ -3,15 +3,18 @@
  *
  * Login page: email + password → verified by a code sent to the linked mail.
  * Phone icon: passwordless — code straight to the phone (M-PESA mental model).
- * Sign-up page: name + email + phone + password → account → email code → in.
+ * Sign-up tries SMS first and falls back to email when SMS is rejected. Email
+ * proof creates a phone-limited account until phone ownership is confirmed.
  *
- * Endpoints (all exist on the Node/Express backend):
+ * Endpoints used by this flow:
  *   POST /auth/login         { email, password }        → { user } (credentials check)
- *   POST /auth/register      { phone_number, full_name, email, password }
- *   POST /auth/phone/start   { phone }                  → SMS code
- *   POST /auth/email/start   { email }                  → email code
- *   POST /auth/verify        { identity, method, code } → { token, user }
- *   GET  /auth/session                                  → { user | null }
+ *   POST /auth/signup/start  { phone, email }            → selected OTP channel
+ *   POST /auth/signup/complete { profile, code, method } → { token, user }
+ *   POST /auth/phone/start   { phone }                   → SMS code
+ *   POST /auth/email/start   { email }                   → email code
+ *   POST /auth/verify        { identity, method, code }  → { token, user }
+ *   POST /auth/phone/verify  { code }                    → verified profile
+ *   GET  /auth/session                                   → { user | null }
  *
  * Session persistence: 'amani.token' + 'amani.user' in localStorage
  * (try/catch-guarded). The token is only stored AFTER the code verifies —
@@ -61,19 +64,18 @@ export function storeSession(token, user) {
 }
 
 /**
- * Complete sign-up AFTER the phone code verifies.
- * Server re-verifies the code, enforces one account per phone/email,
- * hashes the password, records Terms consent, creates the account in
- * pending_email state, sends the email verification link (completable
- * later), and issues the session.
+ * Complete sign-up after the selected verification code is proven.
+ * Phone verification enables money features; email fallback creates a
+ * signed-in but phone-limited account until the user verifies their phone.
  */
-export async function completeSignup({ full_name, phone, email, password, code }) {
+export async function completeSignup({ full_name, phone, email, password, code, verification_method = 'phone' }) {
   const { data } = await api.post('/auth/signup/complete', {
     full_name,
     phone,
     email,
     password,
     code,
+    verification_method,
     terms_accepted: true,
   });
   storeSession(data.token, data.user);
@@ -153,22 +155,46 @@ export async function registerUser({ full_name, phone, email, password }) {
  * Code steps (shared by every flow)
  * ---------------------------------------------------------- */
 
+export async function startSignup(phone, email) {
+  const normalized = normalizePhone(phone);
+  if (!normalized) throw new Error('Enter a valid Kenyan phone number.');
+  if (!validateEmail(email)) throw new Error('Enter a valid email address.');
+  try {
+    const { data } = await api.post('/auth/signup/start', {
+      phone: normalized,
+      email: String(email).trim().toLowerCase(),
+    });
+    return {
+      method: data.method,
+      identity: data.identity,
+      devCode: data.devCode,
+      fallback: Boolean(data.fallback),
+    };
+  } catch (err) {
+    throw new Error(err.response?.data?.error || 'Could not start sign up verification.');
+  }
+}
+
 export async function startPhone(phone) {
   const normalized = normalizePhone(phone);
   if (!normalized) throw new Error('Enter a valid Kenyan phone number.');
-  const { data } = await api.post('/auth/phone/start', { phone: normalized });
-  return { identity: normalized, devCode: data.devCode };
+  try {
+    const { data } = await api.post('/auth/phone/start', { phone: normalized });
+    return { method: 'phone', identity: normalized, devCode: data.devCode };
+  } catch (err) {
+    throw new Error(err.response?.data?.error || 'Could not send the SMS code. Please try again later.');
+  }
 }
 
 export async function startEmail(email) {
   if (!validateEmail(email)) throw new Error('Enter a valid email address.');
-  const identity = String(email).trim();
+  const identity = String(email).trim().toLowerCase();
   try {
     const { data } = await api.post('/auth/email/start', { email: identity });
-    return { identity, devCode: data.devCode };
+    return { method: 'email', identity, devCode: data.devCode };
   } catch (err) {
     // Resend cooldown (429): the previous code is still valid — continue quietly.
-    if (err.response?.status === 429) return { identity, devCode: null, cooldown: true };
+    if (err.response?.status === 429) return { method: 'email', identity, devCode: null, cooldown: true };
     throw new Error(err.response?.data?.error || 'Could not send the code.');
   }
 }
@@ -177,6 +203,16 @@ export async function verifyCode(identity, method, code) {
   const { data } = await api.post('/auth/verify', { identity, method, code });
   storeSession(data.token, data.user);
   return { verified: true, user: data.user };
+}
+
+export async function verifyPhoneCode(code) {
+  const { data } = await api.post('/auth/phone/verify', { code });
+  try {
+    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  } catch {
+    /* session still remains valid in memory */
+  }
+  return data.user;
 }
 
 export async function oauth(provider) {

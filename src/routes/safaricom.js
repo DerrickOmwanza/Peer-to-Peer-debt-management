@@ -7,6 +7,7 @@ const express = require('express');
 const router = express.Router();
 const SafaricomAPI = require('../services/safaricom-api');
 const db = require('../config/database');
+const { verifyToken, requireVerifiedPhone } = require('../middleware/auth');
 
 // Initialize Safaricom API client
 const safaricom = new SafaricomAPI({
@@ -22,13 +23,13 @@ const safaricom = new SafaricomAPI({
  * POST /api/safaricom/stk-push
  * Initiate STK push for loan repayment
  */
-router.post('/stk-push', async (req, res) => {
+router.post('/stk-push', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
-    const { phoneNumber, amount, loanId, borrowerId } = req.body;
+    const { amount, loanId } = req.body;
 
-    if (!phoneNumber || !amount || !loanId) {
+    if (!amount || !loanId) {
       return res.status(400).json({
-        error: 'Missing required fields: phoneNumber, amount, loanId'
+        error: 'Missing required fields: amount, loanId'
       });
     }
 
@@ -43,8 +44,14 @@ router.post('/stk-push', async (req, res) => {
     }
 
     const loan = loanResult.rows[0];
+    if (loan.borrower_id !== req.user.id) {
+      return res.status(403).json({ error: 'Only the borrower can initiate this repayment.' });
+    }
+    const borrower = await db.query('SELECT phone_number FROM users WHERE id = $1', [req.user.id]);
+    const phoneNumber = borrower.rows[0]?.phone_number;
+    if (!phoneNumber) return res.status(400).json({ error: 'Add a phone number to your account first.' });
 
-    // Initiate STK push
+    // Use the phone verified on the signed-in account; never trust a request-body number.
     const stkResult = await safaricom.stkPush(
       phoneNumber,
       amount,
@@ -71,7 +78,7 @@ router.post('/stk-push', async (req, res) => {
       phoneNumber,
       amount,
       loanId,
-      borrowerId,
+      req.user.id,
       stkResult.checkoutRequestId,
       stkResult.merchantRequestId,
       'pending'
@@ -325,11 +332,11 @@ router.post('/register-urls', async (req, res) => {
  * POST /api/safaricom/disburse-loan
  * Disburse approved loan to borrower via B2C
  */
-router.post('/disburse-loan', async (req, res) => {
+router.post('/disburse-loan', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
-    const { loanId, borrowerPhone, amount } = req.body;
+    const { loanId, amount } = req.body;
 
-    if (!loanId || !borrowerPhone || !amount) {
+    if (!loanId || !amount) {
       return res.status(400).json({
         error: 'Missing required fields'
       });
@@ -344,8 +351,19 @@ router.post('/disburse-loan', async (req, res) => {
     if (loanResult.rowCount === 0) {
       return res.status(404).json({ error: 'Loan not found or not approved' });
     }
+    if (loanResult.rows[0].lender_id !== req.user.id) {
+      return res.status(403).json({ error: 'Only the verified lender can initiate this disbursement.' });
+    }
+    const borrowerResult = await db.query(
+      'SELECT phone_number, phone_verified_at FROM users WHERE id = $1',
+      [loanResult.rows[0].borrower_id]
+    );
+    if (!borrowerResult.rows[0]?.phone_verified_at || !borrowerResult.rows[0]?.phone_number) {
+      return res.status(409).json({ error: 'The borrower must verify their phone before a loan can be disbursed.' });
+    }
+    const borrowerPhone = borrowerResult.rows[0].phone_number;
 
-    // Initiate B2C payment
+    // Initiate B2C payment only to the phone verified on the borrower's account.
     const b2cResult = await safaricom.b2cPayment(
       borrowerPhone,
       amount,

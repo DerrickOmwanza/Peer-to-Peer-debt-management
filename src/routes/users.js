@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, requireVerifiedPhone } = require('../middleware/auth');
 
 // Get user profile
 router.get('/profile', verifyToken, async (req, res) => {
   try {
     const user = await pool.query(
-      'SELECT id, phone_number, full_name, email, wallet_balance, status, email_verified_at, role_preference, reminder_preference, created_at FROM users WHERE id = $1',
+      'SELECT id, phone_number, full_name, email, wallet_balance, status, phone_verified_at, email_verified_at, role_preference, reminder_preference, created_at FROM users WHERE id = $1',
       [req.user.id]
     );
     
@@ -23,7 +23,7 @@ router.get('/profile', verifyToken, async (req, res) => {
 });
 
 // Update wallet balance (mock)
-router.post('/wallet/add-funds', verifyToken, async (req, res) => {
+router.post('/wallet/add-funds', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
     const { amount } = req.body;
     

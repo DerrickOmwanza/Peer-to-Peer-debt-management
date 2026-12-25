@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, requireVerifiedPhone } = require('../middleware/auth');
 const { getRiskScore } = require('../services/geminiService');
 const { sendAgreementEmail } = require('../services/emailService');
 
@@ -30,7 +30,7 @@ function normalizePhoneNumber(phone) {
 }
 
 // Borrower creates loan request
-router.post('/request', verifyToken, async (req, res) => {
+router.post('/request', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
     const {
       lender_phone,
@@ -202,7 +202,7 @@ ACCEPTANCE:
 });
 
 // Lender approves/declines loan
-router.patch('/:loanId/approval', verifyToken, async (req, res) => {
+router.patch('/:loanId/approval', verifyToken, requireVerifiedPhone, async (req, res) => {
   try {
     const { loanId } = req.params;
     const { approved } = req.body;
