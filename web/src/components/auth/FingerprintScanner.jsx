@@ -39,7 +39,7 @@ export default function FingerprintScanner({ active = true, authFactory, onDone,
     } catch (e) {
       promise = Promise.reject(e);
     }
-    animRef.current.start(Promise.resolve(promise).then(() => true));
+    animRef.current.start(Promise.resolve(promise).then((ok) => ok === true));
   }, [active, authFactory]);
 
   return <div ref={hostRef} />;

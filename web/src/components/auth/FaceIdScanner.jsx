@@ -48,7 +48,7 @@ export default function FaceIdScanner({ active = true, authFactory, onDone, onCa
     } catch (e) {
       promise = Promise.reject(e);
     }
-    faceRef.current.start(Promise.resolve(promise).then(() => true));
+    faceRef.current.start(Promise.resolve(promise).then((ok) => ok === true));
   }, [active, authFactory]);
 
   return <div ref={hostRef} />;
