@@ -171,6 +171,9 @@ export async function startSignup(phone, email) {
       fallback: Boolean(data.fallback),
     };
   } catch (err) {
+    // No response = the request never reached the server (wrong host,
+    // backend unreachable, or no network). Say so instead of a long hang.
+    if (!err.response) throw new Error('Could not reach the server. Check your connection and try again.');
     throw new Error(err.response?.data?.error || 'Could not start sign up verification.');
   }
 }

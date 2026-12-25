@@ -9,6 +9,9 @@ const pool = new Pool({
   database: process.env.DB_NAME || 'mpesa_debt',
   user: process.env.DB_USER || 'postgres',
   password: process.env.DB_PASSWORD || 'password',
+  // Fail fast on an unreachable database instead of waiting forever.
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
   // Neon PostgreSQL requires SSL for all connections
   // Localhost connections skip SSL, Neon connections use sslmode=require
   ssl: process.env.DB_HOST && process.env.DB_HOST.includes('neon') 

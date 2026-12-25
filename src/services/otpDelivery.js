@@ -91,6 +91,9 @@ async function sendCodeSms(identity, code) {
         Accept: 'application/json',
       },
       body,
+      // A stalled provider call must fail fast (→ email fallback), not hang
+      // until the serverless function is killed.
+      signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) throw new Error(`Africa's Talking responded ${response.status}`);
 
