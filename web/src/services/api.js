@@ -1,8 +1,11 @@
 import axios from 'axios';
 
-// API base URL: set VITE_API_BASE_URL in production (Vercel),
-// falls back to the local backend for development.
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+// API base URL: same-origin '/api' by default — production proxies it to the
+// backend via vercel.json rewrites and the Vite dev server proxies it to
+// localhost:5000. Same-origin calls need no CORS preflight and work from any
+// host serving the app (production domain or a phone on the LAN).
+// VITE_API_BASE_URL overrides for direct cross-origin setups when needed.
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 const api = axios.create({
   baseURL: API_BASE,
